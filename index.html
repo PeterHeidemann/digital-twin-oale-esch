@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oale Esch – digital twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rustig, praktisch – een werktekening van de bouwploeg, geen reclame
+   IDEA: de bouwtekening/onderdelenlijst van een kassenbouwer, maar dan levend in 3D
+   PICTURE: de dubbele tunnelkas op het land, zoals op de foto's van november 2026
+   COLOUR and TYPE: Herenboeren-huisstijl – bordeaux, wit, lichtgrijs, één groen accent; Barlow als vervanger van DIN 2014
+   LAYOUT: grote 3D-scène links, bordeaux kop, rechts een smalle kolom met bouwfase, onderdeel-info, kerncijfers en afmetingen */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#171212);--panel:light-dark(#e7e7e7,#241b1a);--card:light-dark(#ffffff,#1d1615);--ink:light-dark(#000000,#f3eeee);--muted:light-dark(#666666,#b8adac);--bx:#650500;--bxt:light-dark(#650500,#e59b94);--acc:#95c23d;--line:light-dark(#d2d2d2,#3a2e2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Fira Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:stretch;gap:12px;background:var(--bx);color:#fff;flex:none}
+.brand{background:var(--bx);padding:10px 34px 12px 18px;border-bottom-right-radius:48px;box-shadow:inset -1px 0 0 rgba(255,255,255,.12)}
+.brand b{display:block;font-size:22px;line-height:1.05;letter-spacing:.02em}
+.brand span{font-size:14px;opacity:.85}
+.views{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px}
+.views button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:22px;padding:0 14px;height:36px;font:600 14px Barlow,sans-serif;cursor:pointer}
+.views button:hover,.views button[aria-pressed=true]{background:#fff;color:var(--bx)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{flex:1;display:flex;min-height:0}
+#stage{position:relative;flex:1;min-height:0;background:#8ec5f0}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.lbl{position:absolute;transform:translate(-50%,-50%);background:rgba(101,5,0,.92);color:#fff;font:600 13px Barlow,sans-serif;padding:2px 8px;border-radius:3px;white-space:nowrap;pointer-events:none}
+.hint{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.88);color:#333;font-size:13px;padding:6px 10px;border-radius:4px;pointer-events:none}
+#kaart{position:absolute;display:none;width:min(240px,70vw);transform:translate(-50%,calc(-100% - 16px));background:#fff;color:#1a1a1a;border-top:4px solid #650500;border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:10px 34px 12px 12px;font-size:14px;line-height:1.4;z-index:5}
+#kaart::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff}
+#kaart b{display:block;font-size:16px;color:#650500;line-height:1.2}
+#kaart .k-ras{font-weight:600;margin:2px 0 6px}
+#kaart .k-not{color:#555;font-size:13px}
+#kaart button{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;background:transparent;font-size:20px;line-height:1;color:#650500;cursor:pointer}
+#kompas{position:absolute;left:12px;top:12px;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none}
+#kompas .naald{position:absolute;inset:0;transition:none}
+#kompas .naald::before{content:"";position:absolute;left:50%;top:8px;margin-left:-6px;border:6px solid transparent;border-bottom:22px solid #650500;border-top:0}
+#kompas .naald::after{content:"";position:absolute;left:50%;bottom:8px;margin-left:-6px;border:6px solid transparent;border-top:22px solid #b9b2b0;border-bottom:0}
+#kompas .naald span{position:absolute;left:50%;top:-1px;transform:translateX(-50%);font:700 11px Barlow,sans-serif;color:#650500}
+#kompas .kzon{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ff9933;box-shadow:0 0 6px #ff9933}
+.zr{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-size:15px}.zr output{font-weight:600;color:var(--ink)}
+#zDag,#zUur{width:100%;height:36px;accent-color:var(--bx)}
+.zk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.zk button{min-height:36px;padding:0 10px;border:1px solid var(--bx);background:transparent;color:var(--bxt);border-radius:4px;font:600 14px Barlow,sans-serif;cursor:pointer}
+.zk button:hover{background:var(--bx);color:#fff}
+details.grp{margin-bottom:12px}details.grp>summary{cursor:pointer;list-style:none;background:var(--bx);color:#fff;font-weight:700;font-size:17px;padding:10px 14px;border-radius:4px;margin-bottom:10px}
+details.grp>summary small{display:inline;color:#f1d9d6;font-weight:400;font-size:13px;margin:0 0 0 6px}
+details.grp>summary::before{content:"▸ ";}details.grp[open]>summary::before{content:"▾ "}
+.plekken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.plekken button{min-height:40px;text-align:left;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;font:600 14px Barlow,sans-serif;cursor:pointer}
+.plekken button:hover{border-color:var(--bx);color:var(--bxt)}
+h2 .tel{font-size:13px;color:var(--muted);font-weight:600;margin-left:4px}
+.bp{display:flex;align-items:center;gap:10px;margin-bottom:6px}.bp select{flex:1;height:40px;font:16px Barlow,sans-serif;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);padding:0 6px}
+#bMode[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b2a00}
+.blijst{list-style:none;margin:8px 0 0;padding:0;max-height:160px;overflow:auto}.blijst li{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:2px 0;font-size:14px}
+.blijst li.leeg{color:var(--muted);border:0}.blijst button{width:32px;height:32px;border:0;background:transparent;color:var(--bxt);font-size:18px;cursor:pointer}
+.btekst{display:none;width:100%;margin-top:8px;font:13px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+#err{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:#333}
+aside{width:360px;flex:none;background:var(--panel);overflow-y:auto;padding:14px 14px 28px}
+section{background:var(--card);border-radius:4px;padding:14px 14px 16px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:18px;line-height:1.15;color:var(--bxt)}
+p{margin:0 0 8px;color:var(--muted);font-size:15px}
+.phase{display:flex;align-items:center;gap:10px}
+.phase input{flex:1;accent-color:var(--bx);height:44px}
+.phase button{width:44px;height:44px;border:0;border-radius:4px;background:var(--bx);color:#fff;font:700 20px Barlow;cursor:pointer}
+#phName{font-weight:700;color:var(--ink);font-size:17px}
+.now{display:inline-block;background:var(--acc);color:#1b2a00;font-size:13px;font-weight:600;padding:1px 8px;border-radius:3px;margin-left:6px}
+.tog{display:flex;flex-wrap:wrap;gap:6px 16px}
+.tog label{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--bx)}
+#info h3{margin:0 0 4px;font-size:17px}
+#info .meta{font-size:14px;color:var(--bxt);font-weight:600;margin-bottom:6px}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi div{border-top:3px solid var(--bx);padding-top:6px}
+.kpi b{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--bx);color:#fff;text-align:left;font-weight:600;padding:5px 6px}
+td{padding:5px 6px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.dims{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px 10px;align-items:center}
+.dims label{font-size:15px}
+.dims em{font-style:italic;font-weight:500;font-size:12px;color:var(--bxt);margin-left:4px}
+.dims input{width:100%;height:40px;font:16px Barlow;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-align:right}
+small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
+@media(max-width:820px){
+  body{overflow:auto;height:auto}
+  main{flex-direction:column}
+  #stage{flex:none;height:62vh;min-height:320px}
+  aside{width:auto}
+  .brand{border-bottom-right-radius:32px}
+  .views{padding:8px}
+}
+@media(max-width:600px){.views button{padding:0 10px;font-size:13px}.brand b{font-size:19px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>HERENBOERDERIJ OALE ESCH</b><span>Digital twin · Vaaltweg 6, Borne</span></div>
+  <nav class="views" aria-label="Camerastandpunt">
+    <button data-v="erf" aria-pressed="true">Erf</button>
+    <button data-v="landschap">Landschap</button>
+    <button data-v="overzicht" data-open="kasDet">Tunnelkassen</button>
+    <button data-v="voorkant">Boerderij</button>
+    <button data-v="boomgaard">Boomgaard</button>
+    <button data-v="bassin">Bassin</button>
+  </nav>
+</header>
+<main>
+  <div id="stage">
+    <div id="kompas" aria-label="Kompas"><div class="naald"><span>N</span></div><div class="kzon"></div></div>
+    <div class="hint">Slepen = draaien · scrollen/knijpen = zoomen · klik op een gebouw, boom of kas</div>
+    <div id="kaart" role="dialog" aria-live="polite"><button aria-label="Sluiten">×</button><span class="k-nr"></span><b class="k-soort"></b><div class="k-ras"></div><div class="k-not"></div></div>
+    <div id="err">De 3D-weergave kon niet laden. Probeer de pagina te verversen of een andere browser.</div>
+  </div>
+  <aside>
+    <section>
+      <h2>Op de boerderij</h2>
+      <div class="plekken">
+        <button data-v="erf">Erf</button>
+        <button data-v="landschap">Landschap</button>
+        <button data-v="overzicht" data-open="kasDet" data-s="boog">Tunnelkassen</button>
+        <button data-v="voorkant" data-s="boerderij">Boerderij</button>
+        <button data-v="boerderij" data-s="gemeenschappelijk">Interieur boerderij</button>
+        <button data-v="woonhuis" data-s="woonhuis">Woonhuis</button>
+        <button data-v="schuur" data-s="schuur">Twickelschuur</button>
+        <button data-v="kipcaravan" data-s="kipcaravan">Kipcaravan</button>
+        <button data-v="bassin" data-s="bassin">Waterbassin</button>
+        <button data-v="boomgaard" data-s="fruitboom">Boomgaard</button>
+        <button data-v="eiken">Grote eiken</button>
+      </div>
+    </section>
+    <section id="info">
+      <h2>Onderdeel</h2>
+      <p>Klik op een gebouw, boom, kas of het bassin – of kies hierboven een plek.</p>
+    </section>
+    <section>
+      <h2>Bomen bijplaatsen <small id="bAantal" class="tel"></small></h2>
+      <div class="bp"><label for="bSoort">Soort</label><select id="bSoort"><option value="eik">Eik (± 22 m)</option><option value="boom" selected>Loofboom (± 12 m)</option><option value="fruit">Jonge fruitboom (± 2,5 m)</option><option value="struik">Struik (1,5 m)</option></select></div>
+      <div class="zk"><button id="bMode" aria-pressed="false">Bomen plaatsen</button><button id="bUndo">Laatste weg</button><button id="bKopie">Kopieer lijst</button></div>
+      <p id="bHint" style="display:none;margin-top:8px">Klik op de grond om een boom te zetten. Slepen draait nog steeds de camera.</p>
+      <ul id="bLijst" class="blijst"></ul>
+      <textarea id="bTekst" class="btekst" rows="4" readonly aria-label="Lijst met bijgeplaatste bomen"></textarea>
+      <small>Bewaard in deze browser. Stuur de gekopieerde lijst naar Claude om de bomen vast in het model op te nemen.</small>
+    </section>
+    <section>
+      <h2>Weergave</h2>
+      <div class="tog">
+        <label><input type="checkbox" id="tMaten" checked> Maten</label>
+        <label><input type="checkbox" id="tLbl" checked> Labels</label>
+        <label><input type="checkbox" id="tMens" checked> Mens (1,80 m)</label>
+        <label><input type="checkbox" id="tOmg" checked> Ondergrond</label>
+        <label><input type="checkbox" id="tVeg" checked> Beplanting</label>
+        <label><input type="checkbox" id="tGeb" checked> Gebouwen</label>
+        <label><input type="checkbox" id="tInt"> Interieur boerderij</label>
+      </div>
+    </section>
+    <section>
+      <h2>Zon &amp; tijd</h2>
+      <div class="zr"><label for="zDag">Datum</label><output id="zDagL"></output></div>
+      <input id="zDag" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
+      <div class="zr"><label for="zUur">Tijd</label><output id="zUurL"></output></div>
+      <input id="zUur" type="range" min="0" max="24" step="0.0833" aria-label="Tijd van de dag">
+      <div class="zk">
+        <button id="zNu">Nu</button><button id="zLang">21 juni</button><button id="zKort">21 december</button><button id="zSpeel">▶ Dag afspelen</button>
+      </div>
+      <div class="kpi" id="zInfo" style="margin-top:10px"></div>
+    </section>
+    <details id="kasDet" class="grp"><summary>Tunnelkassen <small>2 × 9,60 × 36 m · in aanbouw</small></summary>
+    <section>
+      <h2>Bouwfase</h2>
+      <div class="phase">
+        <button id="phPrev" aria-label="Vorige fase">−</button>
+        <input id="phase" type="range" min="1" max="5" step="1" value="4" aria-label="Bouwfase">
+        <button id="phNext" aria-label="Volgende fase">+</button>
+      </div>
+      <p style="margin-top:6px"><span id="phName"></span><span id="phNow" class="now">stand 27 nov</span></p>
+      <p id="phText"></p>
+      
+    </section>
+    <section>
+      <h2>Kijk in de kas</h2>
+      <div class="zk"><button data-v="overzicht">Overzicht</button><button data-v="binnen">Binnen</button><button data-v="gevel">Gevel</button><button data-v="boven">Boven</button></div>
+    </section>
+    <section>
+      <h2>Kerncijfers</h2>
+      <div class="kpi" id="kpi"></div>
+      <small>Voor de geschakelde kas (2 × 9,60 m). De vrijstaande tunnelkas op het plan is nog niet gebouwd en staat er niet in.</small>
+    </section>
+    <section>
+      <h2>Onderdelenlijst</h2>
+      <table><thead><tr><th>Onderdeel</th><th class="n">Aantal</th><th class="n">Buis</th></tr></thead><tbody id="bom"></tbody></table>
+      <small>Berekend uit het model, geen bestellijst van de leverancier.</small>
+    </section>
+    <section>
+      <h2>Afmetingen</h2>
+      <div class="dims">
+        <label for="dW">Breedte per kap (m)</label><input id="dW" type="number" step="0.1" min="4" max="16" value="9.6">
+        <label for="dL">Lengte (m)</label><input id="dL" type="number" step="1" min="8" max="80" value="36">
+        <label for="dH">Goothoogte (m)<em>schatting</em></label><input id="dH" type="number" step="0.1" min="1.5" max="5" value="2.6">
+        <label for="dR">Nokhoogte (m)<em>schatting</em></label><input id="dR" type="number" step="0.1" min="2.5" max="8" value="4.6">
+        <label for="dB">Boogafstand (m)<em>schatting</em></label><input id="dB" type="number" step="0.1" min="1" max="5" value="2">
+      </div>
+      <small>Breedte en lengte zijn opgegeven; goothoogte, nokhoogte en boogafstand zijn geschat uit de foto's. Vul de echte maten in, dan rekent alles mee.</small>
+    </section>
+    </details>
+    <details class="grp"><summary>Ondergrond &amp; schaal</summary>
+    <section>
+      <h2>Ondergrond: inrichtingsplan</h2>
+      <p>De geschakelde kas staat op de twee bovenste grijze rechthoeken; de derde (vrijstaande kas) is gepland maar nog niet gebouwd. Bomen staan op de donkergroene vlakken, struiken van 1,50 m op de groene; het lichtgroen is gras.</p>
+      <div class="dims">
+        <label for="fS">Schaal (pixels per meter)</label><input id="fS" type="number" step="0.05" min="4" max="20" value="8.6">
+        <label for="fR">Draaiing bijstellen (°)</label><input id="fR" type="number" step="0.5" min="-45" max="45" value="0">
+      </div>
+      <small>Bij 8,6 klopt de lengte van de getekende kassen (36 m); de breedte past daar goed bij. Gebouwen, bassin en beplanting schalen mee.</small>
+    </section>
+    </details>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const stage=document.getElementById('stage');
+if(!window.THREE||!THREE.OrbitControls){document.getElementById('err').style.display='grid';throw new Error('three niet geladen')}
+
+const P={w:9.6,L:36,h:2.6,ridge:4.6,bay:2};
+const EXP=2.3; // vorm van de boog: steile zijkanten, vlakkere nok
+const fmt=(v,d=1)=>v.toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const TYPES={
+  staander:{n:'Zijstaander',f:1,d:'Verticale poot aan de buitengevel. Gaat in de grond en loopt bovenaan vloeiend over in de boog.'},
+  gootpaal:{n:'Gootstaander',f:1,d:'Middenrij palen waar de bogen van beide kappen samenkomen. Hier rust de goot op die het regenwater van beide daken afvoert.'},
+  boog:{n:'Boog (spant)',f:2,d:'Gebogen buis die het dak van één kap vormt. Per frame twee bogen: één per kap.'},
+  nokligger:{n:'Nokligger',f:3,d:'Langsbuis over de hoogste punten van de bogen. Houdt de bogen op hun plek en geeft de folie steun in de nok.'},
+  langsligger:{n:'Langsligger',f:3,d:'Langsbuizen halverwege het dak en langs de zijgevel op goothoogte. Koppelen alle frames tot één geheel.'},
+  goot:{n:'Goot',f:3,d:'Goot tussen de twee kappen. Vangt het water van beide daken op; interessant om later aan een regenwaterbassin te koppelen.'},
+  trekstang:{n:'Trekstang / teeltligger',f:4,d:'Horizontale buis dwars door de kap. Voorkomt dat de bogen uit elkaar gedrukt worden en kan dienen om teeltdraden aan op te hangen.'},
+  schoor:{n:'Schoor (vakwerk)',f:4,d:'Schuine buizen tussen trekstang en boog. Samen vormen ze een vakwerk dat sneeuw- en windbelasting opvangt.'},
+  windverband:{n:'Windverband',f:4,d:'Kruisende diagonalen in de eindvakken van dak en zijgevel. Houden de kas in de lengterichting stabiel bij wind.'},
+  gevel:{n:'Gevelstijl',f:4,d:'Verticale stijlen in de kopgevels, waartussen de folie wordt gespannen.'},
+  deur:{n:'Deurkozijn',f:4,d:'Deuropening in de kopgevel van elke kap, groot genoeg voor kruiwagen of kleine machine.'},
+  folie:{n:'Kasfolie',f:5,d:'Lichtdoorlatende folie over dak, zijgevels en kopgevels. Het oppervlak staat bij de kerncijfers.'},
+  mens:{n:'Mens ter vergelijking',f:0,d:'Figuur van 1,80 m om de schaal te voelen.'},
+  boerderij:{n:'Boerderij',f:0,meta:'33,7 × 13,3 m (plattegrond) · nok ± 9,4 m, dak met knik (geschat)',d:'Bakstenen boerderij met steil pannendak, zwart beschoten topgevel met witte windveren en een rij stalraampjes in de zijgevels. In de voorgevel de deeldeur met boog, een boograam en een zijdeur. Zet "Interieur boerderij" aan om binnen te kijken.'},
+  deel:{n:'Deel / stal',f:0,meta:'open ruimte met 10 staanders',d:'Het open deel van de boerderij met twee rijen staanders en de trap naar de verdieping.'},
+  koelcel:{n:'Koelcellen',f:0,meta:'koelcel 1 en 2 · 30 kisten',d:'Twee geïsoleerde koelcellen voor de oogst, met kisten/pallets zoals op de plattegrond.'},
+  gemeenschappelijk:{n:'Gemeenschappelijke ruimte',f:0,meta:'2 lange tafels · 30 stoelen',d:'Ontmoetingsruimte voor de leden achter de deeldeur, met garderobe en laarzenruimte langs de gevel.'},
+  pantry:{n:'Pantry',f:0,meta:'keukenblok met spoelbak',d:'Pantry in de gemeenschappelijke ruimte.'},
+  sanitair:{n:'Sanitair',f:0,meta:'2 × wc, douche',d:'Gang met wc en douche, en een tweede wc in de hoek bij de voorgevel.'},
+  werkplaats:{n:'Werkplaats & gereedschap',f:0,meta:'werkbank langs de gevel',d:'Werkplaats met werkbank en gereedschap naast de koelcellen.'},
+  uitgifte:{n:'Uitgifte',f:0,meta:'rekken langs de gang',d:'Rekken langs de gang ten behoeve van de uitgifte van groente aan de leden.'},
+  woonhuis:{n:'Woonhuis',f:0,meta:'± 13 × 9,3 m · nok ± 8,5 m (geschat)',d:'Bakstenen woonhuis met de nok evenwijdig aan de boerderij. Topgevel met zwart beschoten top, brede crèmekleurige windveren, voordeur met bovenlicht, ramen met zwart-witte luiken en drie ramen op de verdieping. Schoorsteen en dakramen op het dak.'},
+  schuur:{n:'Twickelschuur',f:0,meta:'± 16 × 10 m · nok ± 8 m (geschat)',d:'Schuur met steil pannendak en brede crèmekleurige windveren. Voorgevel naar de boerderij: gemetselde onderbouw met boogramen, een grote zwarte planken deur en een zwart beschoten top met luik. In de zijgevels zwarte staldeuren en kleine ramen om en om.'},
+  bassin:{n:'Waterbassin',f:0,meta:'± 32 × 36 m · 3 m diep',d:'Waterbassin met een bekleding van zwart plastic. In het model staat het water 0,5 m onder het maaiveld (geschat); de bodem ligt 3 m diep.'},
+  wal:{n:'Wal van zwart plastic',f:0,meta:'rondom het bassin · ± 1 m hoog (geschat)',d:'Opgeworpen wal rond het bassin, afgedekt met zwart plastic dat doorloopt als bekleding van het bassin.'},
+  hek:{n:'Hek rond het bassin',f:0,meta:'2 m hoog · grofmazig gaas',d:'Hek van grofmazig gaas op palen, 2 m hoog, rondom het bassin voor de veiligheid.'},
+  boom:{n:'Boom',f:0,meta:'op een donkergroen vlak van het plan',d:'Bomen staan op de donkergroene vlakken van het inrichtingsplan. Kroonbreedte volgt de tekening, de hoogte is daarvan afgeleid (6 tot 18 m).'},
+  fruitboom:{n:'Boomgaard',f:0,meta:'6 oude fruitbomen · jonge fruitbomen ± 2,5 m',d:'Bovenin de boomgaard staan zes oude, grote fruitbomen. De andere cirkels zijn jonge fruitbomen die dit jaar geplant zijn, ongeveer 2,5 m hoog.'},
+  aanplant:{n:'Nieuwe aanplant',f:0,meta:'groene vlakken landschapsplan · ± 2,5 m',d:'Jonge bomen op de stippen in de twee groene vlakken van het landschappelijk inpassingsplan.'},
+  struik:{n:'Struiken / haag',f:0,meta:'1,50 m hoog',d:'Struiken en hagen van 1,50 m hoog op de groene vlakken van het plan, onder meer rond het bassin en langs het pad bij de kas.'},
+  kipcaravan:{n:'Kipcaravan',f:0,meta:'± 11 × 4 m · ± 3,1 m hoog',d:'Verrijdbare kippenstal naast de Twickelschuur: donkere wanden met witte hoeken, licht gebogen grijs dak met witte boeiboord, witte deur en raam aan de kopse kant.'}
+};
+const PH={1:['Palen uitzetten','Staanders en gootstaanders staan in de grond, uitgelijnd op de boogafstand.'],2:['Bogen plaatsen','De bogen worden op de staanders geschoven; de kas krijgt zijn vorm.'],3:['Liggers en goot','Nok- en langsliggers en de goot koppelen alle frames aan elkaar.'],4:['Verbanden','Trekstangen, schoren, windverbanden en de kopgevels maken het skelet stijf. Zo ver was de bouw op de foto\'s.'],5:['Folie erover','De folie gaat erover; de kas is klaar voor gebruik.']};
+
+/* ---------- renderer, scène ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ 
+ 
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#2f7fd6');g.addColorStop(.6,'#8ec5f0');g.addColorStop(1,'#d9ecf7');x.fillStyle=g;x.fillRect(0,0,2,256);const t=new THREE.CanvasTexture(c);scene.background=t}
+scene.fog=new THREE.Fog(0xcfe5f3,600,2200);
+const camera=new THREE.PerspectiveCamera(45,1,0.4,3000);
+camera.position.set(-4,24,48);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.set(0,2,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=2;controls.maxDistance=1200;
+scene.add(new THREE.HemisphereLight(0xdcecff,0x6d7e43,0.6));
+const sun=new THREE.DirectionalLight(0xffe6c4,0.85);
+sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+Object.assign(sun.shadow.camera,{left:-170,right:170,top:170,bottom:-170,near:1,far:560});scene.add(sun.target);sun.shadow.bias=-0.0004;
+scene.add(sun);
+
+/* ---------- luchtfoto als ondergrond ---------- */
+// Kas-rechthoek op de foto (pixels, 2386 x 2758): midden en richting van de lange zijde
+const FOTO={w:3206,h:2766,cx:2015.75,cy:655.75,hoek:Math.atan2(218.1,221.5),pxm:8.6,corr:0}; // inrichtingsplan (overzicht); kas = geschakelde kassen
+const env=new THREE.Group();scene.add(env);
+const base=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshStandardMaterial({color:0x7d8a5a,roughness:1}));
+base.rotation.x=-Math.PI/2;base.position.y=-.6;base.receiveShadow=true;scene.add(base);
+const fotoAlpha=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,256,256);
+  x.filter='blur(14px)';x.fillStyle='#fff';x.fillRect(30,30,196,196);const t=new THREE.CanvasTexture(c);return t})();
+const fotoM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,alphaMap:fotoAlpha,transparent:true});
+const foto=new THREE.Mesh(new THREE.PlaneGeometry(1,1),fotoM);foto.rotation.x=-Math.PI/2;foto.receiveShadow=true;env.add(foto);
+new THREE.TextureLoader().load('plan.jpg',t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();fotoM.map=t;fotoM.needsUpdate=true},undefined,()=>{fotoM.color.set(0xd7f2a2)});
+let placeFoto=function(){const s=FOTO.pxm,W=FOTO.w/s,H=FOTO.h/s;foto.scale.set(W,H,1);foto.position.set(W/2-FOTO.cx/s,0,H/2-FOTO.cy/s)};
+/* ---------- gebouwen op het erf (pixels op de luchtfoto; hoogtes geschat) ---------- */
+const GEB=[
+  {t:'boerderij',custom:true,px:2200.25,py:1489.5,dx:227,dy:210,len:33.7,w:13.3,eave:2.35,ridge:9.4,wall:0x8a4636,roof:0x9a4c33},
+  {t:'woonhuis',custom:true,px:2295.45,py:1683.0,dx:227,dy:210,len:13,w:9.3,eave:2.7,ridge:8.5,wall:0x8a4636,roof:0x9a4c33},
+  {t:'schuur',custom:true,px:2278.1,py:1258.5,dx:107.7,dy:-80.2,len:15.6,w:10,eave:2.5,ridge:8.3,wall:0x3e3a35,roof:0xc4603c},
+  {t:'kipcaravan',custom:true,px:2226.8,py:1189.5,dx:107.7,dy:-80.2,len:10.8,w:4.2,eave:2.55,ridge:3.1},
+];
+const geb=new THREE.Group();scene.add(geb);const gebPicks=[];let gebLabels=[],gebEls=[];
+/* ---------- boerderij en woonhuis naar foto en plattegrond ---------- */
+const INT={"koel":[[5.05,2.37,4.96,9.73,3.2,0.2],[4.96,9.73,-4.05,9.65,3.2,0.2],[-4.05,9.65,-3.92,2.31,3.2,0.2],[-3.92,2.31,5.05,2.37,3.2,0.2],[-0.06,2.34,-0.2,9.62,3.2,0.2]],"kist":[[4.09,3.08,1.1,0.92,1.5],[4.06,4.39,1.1,0.92,1.5],[4.04,5.41,1.1,0.92,1.5],[4.01,6.43,1.1,0.92,1.5],[3.98,7.82,1.1,0.92,1.5],[3.96,8.84,1.1,0.92,1.5],[2.81,3.05,1.17,0.91,1.5],[2.78,4.37,1.18,0.91,1.5],[2.76,5.39,1.18,0.92,1.5],[2.73,6.41,1.17,0.92,1.5],[2.7,7.8,1.18,0.92,1.5],[2.68,8.82,1.18,0.92,1.5],[1.58,6.21,0.92,1.14,1.5],[1.55,7.45,0.92,1.14,1.5],[1.52,8.7,0.92,1.15,1.5],[0.52,6.19,1.0,1.14,1.5],[0.49,7.44,1.0,1.15,1.5],[0.46,8.68,1.0,1.14,1.5],[-0.82,6.24,0.97,1.14,1.5],[-0.85,7.49,0.98,1.14,1.5],[-0.89,8.73,0.97,1.15,1.5],[-1.9,6.22,0.97,1.15,1.5],[-1.93,7.47,0.97,1.14,1.5],[-1.96,8.71,0.97,1.15,1.5],[-3.08,3.09,1.24,0.92,1.5],[-3.12,4.41,1.23,0.91,1.5],[-3.14,5.43,1.23,0.92,1.5],[-3.17,6.46,1.24,0.92,1.5],[-3.21,7.86,1.23,0.93,1.5],[-3.23,8.88,1.24,0.93,1.5]],"wand":[[4.05,9.72,3.97,16.39,2.6,0.12],[-4.04,6.81,-6.35,6.82,2.6,0.12],[-4.08,9.46,-6.39,9.47,2.6,0.12],[-5.34,6.84,-5.41,9.44,2.6,0.1],[-5.38,8.48,-6.36,8.5,2.6,0.1],[-2.33,13.46,-6.44,13.46,2.6,0.25],[-2.33,13.46,-2.36,16.48,2.6,0.25],[-5.33,14.95,-6.48,14.97,2.2,0.1],[-5.33,14.95,-5.34,16.46,2.2,0.1],[4.02,15.51,2.77,15.54,2.2,0.1],[2.77,15.54,2.78,16.53,2.2,0.1]],"tafel":[[0.0,11.17,5.91,0.74,0.75],[0.98,13.53,3.99,0.76,0.75]],"stoel":[[2.6,10.45,0.36,0.33,0.45],[1.96,10.45,0.36,0.33,0.45],[1.32,10.43,0.36,0.33,0.45],[0.68,10.43,0.36,0.33,0.45],[0.03,10.42,0.36,0.34,0.45],[-0.61,10.41,0.36,0.34,0.45],[-1.25,10.41,0.37,0.33,0.45],[-1.9,10.39,0.36,0.33,0.45],[-2.54,10.39,0.37,0.33,0.45],[2.57,11.84,0.36,0.33,0.45],[1.93,11.84,0.36,0.33,0.45],[1.29,11.83,0.36,0.34,0.45],[0.64,11.82,0.36,0.33,0.45],[0.0,11.82,0.36,0.33,0.45],[-0.65,11.8,0.37,0.33,0.45],[-1.29,11.8,0.36,0.34,0.45],[-1.94,11.79,0.37,0.34,0.45],[-2.58,11.79,0.36,0.33,0.45],[2.62,12.88,0.36,0.33,0.45],[1.97,12.86,0.36,0.33,0.45],[1.33,12.86,0.36,0.34,0.45],[0.68,12.85,0.36,0.34,0.45],[0.03,12.84,0.36,0.33,0.45],[-0.61,12.84,0.37,0.33,0.45],[2.58,14.37,0.36,0.34,0.45],[1.94,14.36,0.36,0.33,0.45],[1.29,14.36,0.36,0.33,0.45],[0.64,14.35,0.36,0.34,0.45],[-0.01,14.34,0.37,0.33,0.45],[-0.65,14.34,0.36,0.34,0.45]],"aanrecht":[[-5.99,11.35,0.87,3.68,0.9],[-5.79,4.61,1.07,4.35,0.9]],"sanitair":[[-5.88,7.45,0.47,0.59,0.45],[-5.9,9.0,0.79,0.73,0.1],[-6.04,15.98,0.61,0.51,0.45]],"rek":[[4.67,-13.28,1.04,2.94,1.8],[4.6,-10.18,1.05,3.03,1.8],[4.52,-7.08,1.04,2.97,1.8],[4.45,-4.01,1.04,2.9,1.8],[4.49,-1.66,1.04,1.09,1.2],[4.46,-0.2,1.04,1.09,1.2]],"paal":[[3.09,-13.28],[3.11,-9.83],[3.1,-6.36],[3.1,-2.96],[3.09,0.38],[-3.04,-13.28],[-3.03,-9.83],[-3.0,-6.38],[-2.97,-2.96],[-2.95,0.4]],"trap":[[-4.07,-16.03,1.93,0.9,2.8]],"lbl":[[0.77,4.48,"Koelcel 1"],[-1.88,4.43,"Koelcel 2"],[1.01,12.39,"Gemeenschappelijke ruimte"],[4.37,13.02,"Garderobe & laarzen"],[-4.87,11.44,"Pantry"],[-4.78,8.12,"Gang \u00b7 wc \u00b7 douche"],[-4.07,14.99,"WC"],[-4.69,4.6,"Werkplaats & gereedschap"],[5.49,-7.04,"Uitgifte"],[0.03,-7.19,"Deel (stal)"],[-4.16,-15.14,"Trap naar verdieping"]]};
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+let barnGrp=null,barnRoof=null,intLabels=[],intEls=[];
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const TEX={
+  brick:canvasTex(128,64,(x,w,h)=>{x.fillStyle='#b3a497';x.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let i=-1;i<5;i++){const v=Math.floor(rnd()*34);x.fillStyle=`rgb(${118+v},${52+v/2},${40+v/3})`;x.fillRect(i*32+(r%2)*16+1,r*8+1,30,6)}}),
+  tile:canvasTex(128,128,(x,w,h)=>{x.fillStyle='#7d3b27';x.fillRect(0,0,w,h);for(let r=0;r<4;r++){for(let i=-1;i<7;i++){const v=Math.floor(rnd()*30)-15;x.fillStyle=`rgb(${150+v},${72+v/2},${50+v/3})`;x.fillRect(i*22+(r%2)*11+1,r*32+2,20,26)}x.fillStyle='rgba(45,16,8,.6)';x.fillRect(0,r*32+28,w,4)}}),
+  plank:canvasTex(128,128,(x,w,h)=>{x.fillStyle='#1c1a19';x.fillRect(0,0,w,h);x.fillStyle='#2d2a28';for(let i=0;i<8;i++)x.fillRect(i*16,0,2,h)}),
+  beton:canvasTex(64,64,(x,w,h)=>{x.fillStyle='#a3a19b';x.fillRect(0,0,w,h);for(let i=0;i<220;i++){const v=Math.floor(rnd()*30);x.fillStyle=`rgba(${120+v},${118+v},${112+v},.5)`;x.fillRect(rnd()*w,rnd()*h,2,2)}})
+};
+const TM={brick:[1,.5],tile:[1.4,1.4],plank:[1.2,1.2],beton:[2,2]},matC={};
+const texMat=k=>matC[k]||(matC[k]=new THREE.MeshStandardMaterial({map:TEX[k],roughness:.95,side:THREE.DoubleSide}));
+const flatM=c=>matC[c]||(matC[c]=new THREE.MeshStandardMaterial({color:c,roughness:.7,side:THREE.DoubleSide}));
+function quad(a,b,c,d,k){const g=new THREE.BufferGeometry(),W=a.distanceTo(b),H=a.distanceTo(d),[tu,tv]=TM[k];
+  g.setAttribute('position',new THREE.Float32BufferAttribute([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,W/tu,0,W/tu,H/tv,0,H/tv],2));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();return new THREE.Mesh(g,texMat(k))}
+function poly(pts,k){const g=new THREE.ShapeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])))),[tu,tv]=TM[k]||[1,1],uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/tu,uv.getY(i)/tv);return new THREE.Mesh(g,k.startsWith?texMat(k):flatM(k))}
+function arch(w,h,a){const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(-w/2,h-a);s.bezierCurveTo(-w/2,h-a*.35,-w*.28,h,0,h);s.bezierCurveTo(w*.28,h,w/2,h-a*.35,w/2,h-a);s.lineTo(w/2,0);s.lineTo(-w/2,0);return s}
+function beam(a,b,t,c){const m=new THREE.Mesh(new THREE.BoxGeometry(t,t*1.8,a.distanceTo(b)),flatM(c));m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);return m}
+function blok(w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),flatM(c));m.position.set(x,y,z);return m}
+// gevelonderdeel op een wand: as 'z' (wand loodrecht op z) of 'x'
+function op(parent,as,s,wand,u,y,obj){obj.position.y=y;if(as==='z'){obj.position.x=u;obj.position.z=wand+s*.025;obj.rotation.y=s>0?0:Math.PI}else{obj.position.z=u;obj.position.x=wand+s*.025;obj.rotation.y=s*Math.PI/2}parent.add(obj);return obj}
+function raam(w,h,{boog=0,roedes=true,luiken=false}={}){const g=new THREE.Group();
+  const fr=new THREE.Mesh(new THREE.ShapeGeometry(boog?arch(w,h,boog):arch(w,h,0.0001)),flatM(0xf3f1ea));g.add(fr);
+  const gl=new THREE.Mesh(new THREE.ShapeGeometry(boog?arch(w-.14,h-.14,boog*.9):arch(w-.14,h-.14,0.0001)),flatM(0x1e2a33));gl.position.set(0,.07,.01);g.add(gl);
+  if(roedes){g.add(blok(.05,h-.14,.02,0xf3f1ea,0,h/2,.02));g.add(blok(w-.14,.05,.02,0xf3f1ea,0,h*.55,.02))}
+  if(luiken)[-1,1].forEach(s=>g.add(blok(w*.48,h,.04,0x161616,s*(w*.75+.05),h/2,-.01)));
+  return g}
+function deur(w,h,boog,c=0x141414){const g=new THREE.Group();if(boog){const sur=new THREE.Mesh(new THREE.ShapeGeometry(arch(w+.5,h+.3,boog+.2)),flatM(0x6e3325));sur.position.set(0,0,-.005);g.add(sur)}
+  g.add(new THREE.Mesh(new THREE.ShapeGeometry(arch(w,h,boog||0.0001)),flatM(c)));return g}
+
+function buildBarn(g){
+  const grp=new THREE.Group(),L=g.len,W=g.w,E=g.eave,Rg=g.ridge,hw=W/2;
+  const roof=new THREE.Group();grp.add(roof);
+  // dak met lichte knik: steil boven, flauwer naar de goot toe
+  const xk=4.8,yk=3.5,o=.65,s1=(yk-E)/(hw-xk),xe=hw+o,ye=E-o*s1,pitch=(Rg-yk)/xk,F=L/2,zr=F+.6;
+  [-1,1].forEach(s=>grp.add(quad(V3(s*hw,0,s*F),V3(s*hw,0,-s*F),V3(s*hw,E,-s*F),V3(s*hw,E,s*F),'brick')));
+  const B=4.4,xB=(Rg-B)/pitch;
+  // voorgevel (+z): metselwerk tot ± 4,4 m, daarboven zwart beschot
+  {const br=poly([[-hw,0],[hw,0],[hw,E],[xk,yk],[xB,B],[-xB,B],[-xk,yk],[-hw,E]],'brick');br.position.z=F;grp.add(br);
+   const pl=poly([[-xB,B],[xB,B],[0,Rg]],'plank');pl.position.z=F+.01;roof.add(pl);roof.add(blok(2*xB,.12,.12,0x2a2725,0,B,F+.05))}
+  // achtergevel (-z): metselwerk tot de knik, daarboven zwart beschot
+  {const br=poly([[-hw,0],[hw,0],[hw,E],[xk,yk],[-xk,yk],[-hw,E]],'brick');br.position.z=-F;grp.add(br);
+   const pl=poly([[-xk,yk],[xk,yk],[0,Rg]],'plank');pl.position.z=-F-.01;roof.add(pl);roof.add(blok(2*xk,.12,.12,0x2a2725,0,yk,-F-.05))}
+  [-1,1].forEach(s=>{roof.add(quad(V3(s*xk,yk,s*zr),V3(s*xk,yk,-s*zr),V3(0,Rg,-s*zr),V3(0,Rg,s*zr),'tile'));
+    roof.add(quad(V3(s*xe,ye,s*zr),V3(s*xe,ye,-s*zr),V3(s*xk,yk,-s*zr),V3(s*xk,yk,s*zr),'tile'))});
+  const windveer=(x1,y1,x2,y2,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x2-x1,y2-y1),.5,.3),flatM(0xeee2c6));m.position.set((x1+x2)/2,(y1+y2)/2,z);m.rotation.z=Math.atan2(y2-y1,x2-x1);return m};
+  [-1,1].forEach(s=>[-1,1].forEach(sx=>{roof.add(windveer(sx*xe,ye,sx*xk,yk,s*zr));roof.add(windveer(sx*xk,yk,0,Rg+.06,s*zr))}));
+  roof.add(beam(V3(0,Rg+.08,-zr),V3(0,Rg+.08,zr),.16,0xb8582f));
+  // voorgevel: deeldeur met witte stijl, boograam, zijdeur
+  op(grp,'z',1,F,-.2,0,deur(3.6,3.9,.9,0x111417));op(grp,'z',1,F+.02,-.2,0,blok(.12,3.85,.06,0xf3f1ea,0,1.92,0));
+  op(grp,'z',1,F,2.6,1.6,raam(.85,1.3,{boog:.35}));op(grp,'z',1,F,4.6,0,deur(1.1,2.2,.35));
+  // achtergevel (naar foto): zwart beschoten middendeel met open schuifdeur, zolderluik met houten luiken, twee kleine deuren
+  {const Z=-F-.03,mid=poly([[-3.4,0],[3.1,0],[3.1,yk],[-3.4,yk]],'plank');mid.position.z=Z;grp.add(mid);
+   grp.add(blok(2.9,3.3,.04,0x0b0b0b,-.15,1.65,Z-.03));grp.add(blok(.05,3.3,.05,0x2e2c2a,-1.62,1.65,Z-.05));grp.add(blok(.05,3.3,.05,0x2e2c2a,1.32,1.65,Z-.05));
+   grp.add(blok(.38,.26,.03,0x9c5040,-2.6,2.45,Z-.03));
+   grp.add(blok(1.45,1.7,.04,0x0d0d0d,-.55,4.55,-F-.06));grp.add(blok(1.4,.06,.08,0xcaa57a,-.55,4.1,-F-.08));
+   [-1,1].forEach(sd=>{const l=blok(.78,1.72,.05,0xb8874f,-.55+sd*1.17,4.55,-F-.07);grp.add(l);[4.0,5.1].forEach(y=>grp.add(blok(.78,.06,.02,0x9a6e3e,-.55+sd*1.17,y,-F-.1)))});
+   const pijp=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.3,10),flatM(0xcfd3d6));pijp.rotation.x=Math.PI/2;pijp.position.set(-.1,5.75,-F-.15);grp.add(pijp);
+   grp.add(blok(.78,1.9,.05,0x26282a,5.6,.95,Z-.02));grp.add(blok(1.0,1.8,.05,0x26282a,-5.85,.9,Z-.02))}
+  // stalraampjes langs beide lange zijden
+  [-1,1].forEach(s=>{for(let z=-L/2+2.2;z<L/2-1.5;z+=1.35)op(grp,'x',s,s*hw,z,1.3,raam(.48,.5,{roedes:false}))});
+  // goten
+  [-1,1].forEach(s=>roof.add(beam(V3(s*(xe+.05),ye-.06,-zr),V3(s*(xe+.05),ye-.06,zr),.12,0x8c8f90)));
+  // ---- interieur volgens plattegrond ----
+  const I=new THREE.Group();grp.add(I);const vl=new THREE.Mesh(new THREE.PlaneGeometry(W-.3,L-.3),texMat('beton'));vl.rotation.x=-Math.PI/2;vl.position.y=.04;
+  vl.material=vl.material.clone();vl.material.map=TEX.beton.clone();vl.material.map.needsUpdate=true;vl.material.map.repeat.set((W-.3)/2,(L-.3)/2);I.add(vl);vl.userData.t='deel';
+  const wandM=(w,c,t)=>{const [x1,z1,x2,z2,h,th]=w,dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),m=blok(th,h,len,c,(x1+x2)/2,h/2,(z1+z2)/2);m.rotation.y=Math.atan2(dx,dz);m.userData.t=t;I.add(m)};
+  INT.koel.forEach(w=>wandM(w,0xeef1f2,'koelcel'));INT.wand.forEach(w=>wandM(w,0xe9e4da,'gemeenschappelijk'));
+  const bx=(b,c,t,y0=0)=>{const [x,z,w,d,h]=b,m=blok(w,h,d,c,x,y0+h/2,z);m.userData.t=t;I.add(m);return m};
+  INT.kist.forEach((b,i)=>bx(b,[0x9a7a4e,0x8a6b42,0xa4845a][i%3],'koelcel'));
+  INT.tafel.forEach(b=>bx(b,0xc9a874,'gemeenschappelijk'));INT.stoel.forEach(b=>bx(b,0x3d5a6a,'gemeenschappelijk'));
+  bx(INT.aanrecht[0],0xdedbd3,'pantry');bx(INT.aanrecht[1],0x8a6a46,'werkplaats');INT.sanitair.forEach(b=>bx(b,0xffffff,'sanitair'));
+  INT.rek.forEach(b=>bx(b,0x7b8a96,'uitgifte'));INT.trap.forEach(b=>bx(b,0x6b5136,'deel'));
+  INT.paal.forEach(([x,z])=>{const m=blok(.25,E+1.2,.25,0x5b4630,x,(E+1.2)/2,z);m.userData.t='deel';I.add(m)});
+  I.traverse(c=>{if(c.isMesh){c.userData.type=c.userData.t||'deel'}});
+  intLabels=INT.lbl.map(([x,z,t])=>[V3(x,2.2,z),t]);
+  barnRoof=roof;barnGrp=grp;return grp}
+
+function luik(w,h){const g=new THREE.Group();g.add(blok(w,h,.05,0x151515,0,h/2,0));[.27,.73].forEach(f=>g.add(blok(w*.62,h*.34,.02,0xf1ede4,0,h*f,.035)));return g}
+function raamL(w,h){const g=raam(w,h);[-1,1].forEach(s=>{const l=luik(w*.5,h*1.02);l.position.set(s*(w*.75+.06),-.01,-.01);g.add(l)});return g}
+function buildHouse(g){ // nok evenwijdig aan de boerderij; topgevel met voordeur aan de voorkant (+z)
+  const grp=new THREE.Group(),hl=g.len/2,hd=g.w/2,E=g.eave,Rg=g.ridge,ox=.4,oz=.8,pitch=(Rg-E)/hd;
+  [-1,1].forEach(s=>grp.add(quad(V3(s*hd,0,s*hl),V3(s*hd,0,-s*hl),V3(s*hd,E,-s*hl),V3(s*hd,E,s*hl),'brick')));
+  const B=5.0,xb=hd-(B-E)/pitch;
+  [-1,1].forEach(s=>{const br=poly([[-hd,0],[hd,0],[hd,E],[xb,B],[-xb,B],[-hd,E]],'brick');br.position.z=s*hl;grp.add(br);
+    const pl=poly([[-xb,B],[xb,B],[0,Rg]],'plank');pl.position.z=s*(hl+.03);grp.add(pl)});
+  const xe=hd+ox,ye=E-ox*pitch,zr=hl+oz;
+  [-1,1].forEach(s=>grp.add(quad(V3(s*xe,ye,s*zr),V3(s*xe,ye,-s*zr),V3(0,Rg,-s*zr),V3(0,Rg,s*zr),'tile')));
+  // brede crèmekleurige windveren met overstek
+  [-1,1].forEach(s=>{[-1,1].forEach(sx=>{const a=V3(sx*xe,ye,s*zr),b=V3(0,Rg+.05,s*zr);const m=beam(a,b,.32,0xe9dcc0);grp.add(m);
+      const sof=beam(V3(sx*xe,ye-.18,s*(hl+.4)),V3(0,Rg-.25,s*(hl+.4)),.18,0xd9ccb0);grp.add(sof)})});
+  grp.add(beam(V3(0,Rg+.04,-zr),V3(0,Rg+.04,zr),.14,0x5a2a1c));
+  [-1,1].forEach(s=>grp.add(beam(V3(s*(xe+.05),ye-.05,-zr),V3(s*(xe+.05),ye-.05,zr),.12,0x2a2a2a)));
+  // voorgevel (topgevel): raam met luiken, voordeur met bovenlicht, raam met luiken, drie ramen boven
+  op(grp,'z',1,hl,-2.3,.75,raamL(1.35,1.75));op(grp,'z',1,hl,2.95,.8,raamL(.95,1.6));
+  {const d=new THREE.Group();d.add(blok(1.15,2.75,.06,0xe9dcc0,0,1.375,0));d.add(blok(.85,2.05,.04,0x141414,0,1.03,.03));d.add(blok(.85,.5,.04,0xb79a78,0,2.4,.03));op(grp,'z',1,hl,.75,0,d)}
+  [-1.9,0,1.9].forEach((x,i)=>op(grp,'z',1,hl,x,3.45+i*.12-(i==2?.2:0),raam(.82,1.2)));
+  // achtergevel
+  op(grp,'z',-1,-hl,-1.5,1,raam(1.1,1.2));op(grp,'z',-1,-hl,1.5,1,raam(1.1,1.2));
+  // lange zijde naar buiten (-x): vier ramen met luiken; lange zijde naar het erf (+x): raam met luiken, raam, deur
+  [-4.6,-1.7,1.3,4.3].forEach(z=>op(grp,'x',-1,-hd,z,.7,raamL(.95,1.6)));
+  op(grp,'x',1,hd,-3,.7,raamL(1.6,1.75));op(grp,'x',1,hd,.6,1.0,raam(1.3,1.2));op(grp,'x',1,hd,3.2,0,deur(.95,2.1,0,0x15130f));
+  // dakramen en schoorsteen
+  [-1,1].forEach(s=>{const x=s*2.6,y=Rg-2.6*pitch;const dr=blok(1.0,.07,.85,0x22262a,x,y+.07,s*1.5);dr.rotation.z=-s*Math.atan(pitch);grp.add(dr)});
+  {const x=-1.0,y=Rg-1.0*pitch;grp.add(blok(.75,1.9,.75,0x8c4734,x,y+.6,-1.2));grp.add(blok(.95,.14,.95,0x1c1c1c,x,y+1.6,-1.2))}
+  return grp}
+function buildSchuur(g){ // voorgevel (naar de boerderij) aan de -z kant
+  const grp=new THREE.Group(),hl=g.len/2,hw=g.w/2,E=g.eave,Rg=g.ridge,ox=.45,oz=.75,pitch=(Rg-E)/hw,B=2.3;
+  [-1,1].forEach(s=>grp.add(quad(V3(s*hw,0,s*hl),V3(s*hw,0,-s*hl),V3(s*hw,E,-s*hl),V3(s*hw,E,s*hl),'brick')));
+  [-1,1].forEach(s=>{const br=poly([[-hw,0],[hw,0],[hw,B],[-hw,B]],'brick');br.position.z=s*hl;grp.add(br);
+    const pl=poly([[-hw,B],[hw,B],[hw,E],[0,Rg],[-hw,E]],'plank');pl.position.z=s*(hl+.02);grp.add(pl)});
+  const xe=hw+ox,ye=E-ox*pitch,zr=hl+oz;
+  [-1,1].forEach(s=>grp.add(quad(V3(s*xe,ye,s*zr),V3(s*xe,ye,-s*zr),V3(0,Rg,-s*zr),V3(0,Rg,s*zr),'tile')));
+  [-1,1].forEach(s=>[-1,1].forEach(sx=>{grp.add(beam(V3(sx*xe,ye,s*zr),V3(0,Rg+.05,s*zr),.34,0xe9dcc0))}));
+  grp.add(beam(V3(0,Rg+.04,-zr),V3(0,Rg+.04,zr),.14,0x5a2a1c));
+  [-1,1].forEach(s=>grp.add(beam(V3(s*(xe+.05),ye-.05,-zr),V3(s*(xe+.05),ye-.05,zr),.16,0x2a2c2c)));
+  // voorgevel: grote zwarte planken deur iets rechts van het midden, luik in de top, boogramen links en rechts
+  const F=-hl;
+  {const d=new THREE.Group();d.add(blok(2.9,3.9,.08,0x121212,0,1.95,0));d.add(blok(.04,3.8,.02,0x2a2826,0,1.95,.05));op(grp,'z',-1,F-.03,-1.2,0,d)}
+  {const l=new THREE.Group();l.add(blok(1.5,1.6,.05,0x262422,0,.8,0));op(grp,'z',-1,F-.05,-1.2,5.0,l)}
+  [[3.6,.95,.85],[1.5,.95,.85],[-3.4,.6,.75],[-4.4,.6,.75]].forEach(([x,w,h])=>op(grp,'z',-1,F,x,1.15,raam(w,h,{boog:.15})));
+  // lange zijden: zwarte staldeuren en kleine ramen om en om (zoals op de foto van de rechterzijde)
+  const pat='DWDWDWWDWDW',n=pat.length;
+  [-1,1].forEach(s=>{for(let i=0;i<n;i++){const z=-hl+1+i*(g.len-2)/(n-1);
+    if(pat[i]==='D')op(grp,'x',s,s*hw,z,0,blok(.85,2.25,.06,0x141414,0,1.125,0));else op(grp,'x',s,s*hw,z,1.35,raam(.7,.6))}});
+  // achtergevel
+  {const d=new THREE.Group();d.add(blok(2.5,3.6,.08,0x121212,0,1.8,0));d.add(blok(.04,3.5,.02,0x2a2826,0,1.8,.05));op(grp,'z',1,hl+.03,-.25,0,d)}
+  [-3.7,-2.3].forEach(x=>op(grp,'z',1,hl,x,1.15,raam(.6,.6)));
+  return grp}
+function buildCaravan(g){ // donkere kipcaravan met witte afwerking en licht dak, op een laag onderstel
+  const grp=new THREE.Group(),hl=g.len/2,hw=g.w/2,L=.45,E=2.55,R=3.05;
+  grp.add(blok(g.w,E-L,g.len,0x2a2e32,0,L+(E-L)/2,0));
+  const sh=new THREE.Shape();sh.moveTo(-hw-.25,0);sh.quadraticCurveTo(0,(R-E)*2,hw+.25,0);sh.lineTo(-hw-.25,0);
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:g.len+.4,bevelEnabled:false}),[flatM(0xf2f2ee),flatM(0xc9ced2)]);roof.position.set(0,E,-hl-.2);grp.add(roof);
+  [-1,1].forEach(s=>grp.add(blok(.08,.22,g.len+.4,0xf2f2ee,s*(hw+.25),E-.05,0)));
+  [-1,1].forEach(sx=>[-1,1].forEach(sz=>grp.add(blok(.1,E-L,.1,0xf2f2ee,sx*(hw+.01),L+(E-L)/2,sz*(hl+.01)))));
+  grp.add(blok(g.w*.9,.25,g.len*.95,0x1a1a1a,0,.2,0));
+  [-1,1].forEach(s=>[-g.len*.25,g.len*.25].forEach(z=>{const wh=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.2,14),flatM(0x111111));wh.rotation.z=Math.PI/2;wh.position.set(s*(hw-.15),.3,z);grp.add(wh)}));
+  // kopse kant (naar het veld): witte deur en raam; zijkant: kleine ventilatieluiken
+  op(grp,'z',1,hl,-.9,L,blok(.95,1.95,.05,0xf2f2ee,0,.975,0));op(grp,'z',1,hl,.9,L+1.05,raam(.8,.6,{roedes:false}));
+  [-1,1].forEach(s=>{for(let z=-hl+1.2;z<hl-.8;z+=1.6)op(grp,'x',s,s*hw,z,L+1.3,blok(.6,.3,.04,0x4a5056,0,.15,0))});
+  return grp}
+function gebouw(g){
+  if(g.custom){const grp=g.t==='boerderij'?buildBarn(g):g.t==='schuur'?buildSchuur(g):g.t==='kipcaravan'?buildCaravan(g):buildHouse(g);
+    grp.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;if(!c.userData.type)c.userData.type=g.t;gebPicks.push(c)}});
+    grp.userData.g=g;geb.add(grp);return}
+  const grp=new THREE.Group(),wm=new THREE.MeshStandardMaterial({color:g.wall,roughness:.95}),rm=new THREE.MeshStandardMaterial({color:g.roof,roughness:.85});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(g.w,g.eave,g.len),wm);body.position.y=g.eave/2;
+  const o=.35,sh=new THREE.Shape();sh.moveTo(-g.w/2-o,-.15);sh.lineTo(0,g.ridge-g.eave);sh.lineTo(g.w/2+o,-.15);sh.lineTo(-g.w/2-o,-.15);
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:g.len+.5,bevelEnabled:false}),[wm,rm]);roof.position.set(0,g.eave,-g.len/2-.25);
+  grp.add(body,roof);
+  if(g.lift){body.position.y+=g.lift;roof.position.y+=g.lift;const wm3=new THREE.MeshStandardMaterial({color:0x1c1c1c,roughness:.9});
+    [-1,1].forEach(sd=>[-g.len*.3,g.len*.3].forEach(zz=>{const wh=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.25,16),wm3);wh.rotation.z=Math.PI/2;wh.position.set(sd*(g.w/2-.05),.42,zz);grp.add(wh)}));}
+  const dark=new THREE.MeshStandardMaterial({color:0x1d1a18,roughness:1});
+  if(g.deur){const d=new THREE.Mesh(new THREE.PlaneGeometry(4.2,3.6),dark);d.position.set(0,1.8,-g.len/2-.03);d.rotation.y=Math.PI;grp.add(d);}
+  if(g.ramen){const wm2=new THREE.MeshStandardMaterial({color:0xf2f2ee});for(let i=-2;i<=2;i++){[-1,1].forEach(sd=>{const r=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.2),wm2);r.position.set(sd*(g.w/2+.03),1.8,i*2.8);r.rotation.y=sd*Math.PI/2;grp.add(r)})}}
+  grp.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;c.userData={type:g.t};gebPicks.push(c)}});
+  grp.userData.g=g;geb.add(grp);
+}
+GEB.forEach(gebouw);
+
+/* ---------- beplanting uit het plan (pixels; kroonstraal in m) ---------- */
+const LANDVEG={"t":[[4041.6,4422.3,6.5],[3953.2,4436.1,6.5],[4120.4,4467.9,6.5],[3861.7,4439.2,6.5],[4191.8,4523.6,6.5],[340.1,2988.4,6.5],[3767.4,4424.6,6.5],[4035.0,4330.7,6.5],[3675.7,4434.8,6.5],[1285.8,2976.2,6.5],[4278.6,4548.4,6.5],[428.7,2971.1,6.5],[1808.4,4144.0,6.5],[5371.2,1187.2,6.5],[4117.5,4372.9,6.5],[4006.3,4508.7,6.5],[3584.0,4441.4,6.5],[261.0,3030.7,6.5],[4369.2,4566.4,6.5],[3471.6,4440.1,6.5],[1202.9,2941.0,6.5],[3903.7,4360.2,6.5],[5448.0,1281.9,6.5],[1915.3,4190.7,6.5],[3911.1,4515.1,6.5],[4202.8,4432.8,6.5],[-146.1,3512.2,6.5],[4109.5,4558.8,6.5],[3596.9,-863.3,6.5],[3723.9,-956.3,6.5],[4689.7,-619.8,6.5],[623.3,-997.7,6.5],[375.6,2898.6,6.5],[4860.7,-675.7,6.5],[1354.9,2919.5,6.5],[5783.1,2234.3,6.5],[175.4,3062.2,6.5],[3819.6,4518.2,6.5],[4452.0,4601.5,6.5],[4250.3,4635.1,6.5],[4021.2,4242.3,6.5],[5047.7,1029.3,6.5],[5269.5,1102.0,6.5],[3710.8,4352.0,6.5],[595.3,-1083.2,6.5],[-131.6,3421.4,6.5],[1157.9,3582.1,6.5],[3813.0,4345.8,6.5],[4384.7,4205.1,6.5],[3633.5,4517.3,6.5],[1740.7,4084.9,6.5],[3511.4,-835.4,6.5],[739.7,-1337.1,6.5],[272.4,2929.3,6.5],[5134.6,1050.6,6.5],[1306.6,3064.9,6.5],[3380.3,4439.7,6.5],[1965.4,-1488.3,6.5],[375.3,3070.7,6.5],[5762.3,2145.6,6.5],[519.3,2989.1,6.5],[4579.4,3022.4,6.5],[767.7,-1251.5,6.5],[3999.1,-902.3,6.5],[992.3,3592.5,6.5],[1994.4,4232.8,6.5],[3728.8,4507.3,6.5],[1120.1,2905.9,6.5],[3803.1,-1002.1,6.5],[4110.9,4281.3,6.5],[4775.2,-647.7,6.5],[3786.0,3417.1,6.5],[2057.2,-1417.6,6.5],[4955.0,979.7,6.5],[4462.5,582.6,6.5],[1236.6,3631.1,6.5],[5730.8,2059.9,6.5],[1722.8,4175.4,6.5],[4668.9,4213.8,6.5],[4571.8,738.4,6.5],[7.1,-391.7,6.5],[3663.8,3317.0,6.5],[-63.7,3311.9,6.5],[5539.0,1289.3,6.5],[112.9,3126.2,6.5],[3632.1,-946.1,6.5],[-67.2,3557.7,6.5],[5406.4,1104.4,6.5],[1850.5,4065.0,6.5],[4599.1,-637.7,6.5],[5963.7,1708.0,6.5],[487.8,2903.4,6.5],[4471.6,453.0,6.5],[1216.6,3033.0,6.5],[714.5,-993.8,6.5],[-429.1,1096.9,6.5],[5426.7,1368.8,6.5],[5295.3,1236.7,6.5],[4289.5,4457.5,6.5],[5361.7,3460.0,6.5],[5091.9,3852.5,6.5],[4780.9,859.8,6.5],[3964.2,4587.7,6.5],[1797.5,4234.9,6.5],[5724.0,2302.0,6.5],[2617.3,4617.8,6.5],[4353.5,258.2,6.5],[3619.2,4358.6,6.5],[4691.7,810.3,6.5],[4397.9,369.1,6.5],[4159.0,4634.7,6.5],[3527.4,4368.7,6.5],[4941.3,3923.3,6.5],[4125.3,-812.6,6.5],[2485.7,4654.3,6.5],[5706.7,1967.5,6.5],[4822.1,-758.1,6.5],[3839.1,3489.6,6.5],[-505.1,1230.6,6.5],[5001.2,3838.0,6.5],[-570.9,1371.9,6.5],[3706.6,-1044.8,6.5],[3528.3,4512.8,6.5],[3429.6,4519.1,6.5],[799.0,3594.8,6.5],[1272.1,2884.3,6.5],[3938.9,4277.4,6.5],[3688.7,-873.5,6.5],[570.0,-1393.5,6.5],[466.9,3064.1,6.5],[4404.4,-27.7,6.5],[1375.7,3008.2,6.5],[5256.4,3374.7,6.5],[4508.8,4670.7,6.5],[4791.7,4053.9,6.5],[4476.4,-316.2,6.5],[1133.8,2997.8,6.5],[4683.1,-711.4,6.5],[1461.1,3721.5,6.5],[3916.8,-948.0,6.5],[4199.8,4337.8,6.5],[1031.4,2926.7,6.5],[975.3,-1175.9,6.5],[4732.0,-540.7,6.5],[2757.9,-1454.4,6.5],[89.8,-353.0,6.5],[5359.4,1299.1,6.5],[5049.2,3292.0,6.5],[4492.7,2994.1,6.5],[5874.9,2224.2,6.5],[4395.9,-158.0,6.5],[560.2,-1246.4,6.5],[193.3,2971.6,6.5],[-83.2,-416.7,6.5],[5462.4,1191.1,6.5],[3650.0,-790.8,6.5],[-167.4,3599.1,6.5],[4476.3,671.1,6.5],[-350.9,-565.1,6.5],[5810.9,2323.3,6.5],[4390.5,4479.4,6.5],[1445.8,2930.4,6.5],[274.8,3119.1,6.5],[4614.5,3104.7,6.5],[3936.0,3606.2,6.5],[672.5,-914.8,6.5],[4880.8,906.2,6.5],[11.8,3599.7,6.5],[-61.0,1773.2,6.5],[4919.9,-743.4,6.5],[5689.8,2198.7,6.5],[4630.6,-552.0,6.5],[4016.4,3697.5,6.4],[-220.0,-503.3,6.4],[1078.8,3624.4,6.4],[4372.4,4654.3,6.3],[4704.3,4124.0,6.2],[4254.3,-708.7,6.2],[3867.5,3318.7,6.2],[-229.2,3484.0,6.2],[3432.9,4361.1,6.1],[3503.8,-740.8,6.1],[1915.8,-1560.7,6.1],[5075.7,1114.8,6.1],[4580.1,4234.6,6.1],[1883.7,4273.7,6.1],[434.6,2834.4,6.1],[1981.0,4133.8,6.0],[1686.9,-1795.4,6.0],[1004.6,-384.1,6.0],[592.8,-1515.5,6.0],[4948.0,-661.4,6.0],[4383.2,547.6,6.0],[3872.6,4594.3,6.0],[3795.6,-907.5,6.0],[4895.9,-593.4,6.0],[4093.4,4196.2,6.0],[929.9,-1100.5,6.0],[510.4,-1069.3,6.0],[4606.2,3789.5,5.9],[-396.5,992.9,5.9],[5200.6,1151.8,5.8],[4874.1,4015.3,5.8],[1189.2,2852.6,5.8],[4409.7,4030.5,5.8],[4041.6,-826.7,5.8],[3698.9,3399.3,5.8],[908.6,3578.4,5.8],[354.5,2816.9,5.7],[4074.5,4638.1,5.7],[3529.0,-918.9,5.7],[4413.3,2962.6,5.7],[4269.0,261.6,5.7],[1362.1,2835.4,5.7],[677.2,-1107.8,5.7],[84.9,3205.9,5.7],[5609.4,1942.3,5.6],[5290.6,1018.6,5.6],[2046.9,-1505.9,5.5],[4362.4,132.1,5.5],[3583.9,2147.1,5.5],[4275.4,4376.1,5.5],[588.4,-921.9,5.5],[4326.5,-670.5,5.5],[95.4,3041.2,5.5],[3934.4,3233.7,5.4],[4961.2,3295.3,5.4],[542.0,-987.2,5.4],[2137.3,-1400.2,5.3],[-67.1,3473.4,5.3],[4174.1,2969.9,5.3],[1334.8,3143.4,5.3],[687.6,-1269.0,5.3],[5051.2,948.6,5.2],[563.4,-1158.4,5.2],[-589.6,1480.0,5.2],[3854.7,4273.8,5.2],[3940.5,-845.1,5.2],[599.6,2999.5,5.2],[4462.5,4521.2,5.1],[4999.3,1094.0,5.1],[5843.4,2138.5,5.1],[5502.6,1400.1,5.1],[4493.2,3886.6,5.1],[4607.4,810.2,5.1],[3795.3,4594.5,5.1],[3759.4,4283.8,5.1],[8.1,3276.3,5.1],[5216.5,1026.0,5.0],[4741.2,4248.5,5.0],[3881.2,-1019.8,5.0],[2562.1,4675.2,5.0],[5125.1,3323.4,4.9],[4445.9,-96.2,4.9],[1178.8,3505.7,4.9],[-44.1,1868.7,4.9],[-236.0,3561.0,4.9],[-522.4,1307.2,4.9],[4530.1,4583.8,4.9],[4404.0,636.3,4.9],[4193.9,-774.5,4.9],[3671.6,4283.5,4.9],[4493.9,-396.3,4.9],[196.6,3140.4,4.9],[5807.2,2080.7,4.7],[5155.5,974.2,4.7],[2694.6,4617.6,4.7],[4271.7,4709.8,4.7],[3978.3,4177.2,4.7],[1927.3,-1419.7,4.7],[1313.6,3637.9,4.7],[1073.6,2844.2,4.7],[-200.3,3383.4,4.7],[5655.5,2341.3,4.7],[4575.4,3935.8,4.7],[4552.4,-530.8,4.7],[4040.7,-970.8,4.7],[1888.1,-1488.1,4.7],[757.0,-1494.4,4.7],[279.2,2852.3,4.7],[-270.1,-565.2,4.7],[3358.9,4365.0,4.6],[3575.0,-762.4,4.6],[3459.4,-932.5,4.6],[4459.0,-236.1,4.6],[-60.0,3389.4,4.6],[-143.2,-493.0,4.6],[3975.1,-998.2,4.5],[3628.1,3248.7,4.5],[1963.3,4301.7,4.5],[1789.1,4020.2,4.5],[1668.9,4120.4,4.5],[1435.1,2852.6,4.5],[1067.9,3550.1,4.5],[498.6,-1368.5,4.5],[5898.8,1747.4,4.5],[5535.3,1211.8,4.5],[5187.6,3340.1,4.5],[4890.0,1019.0,4.5],[4566.4,-365.1,4.5],[4205.4,4699.9,4.5],[4568.6,2944.7,4.4],[4454.9,269.6,4.4],[2585.2,4546.2,4.4],[2075.1,-1343.1,4.4],[1996.4,-1557.3,4.4],[6006.8,1769.6,4.4],[5656.3,2077.8,4.4],[5285.0,3446.2,4.4],[1422.1,3073.4,4.4],[1229.4,3553.5,4.4],[1216.8,3110.3,4.4],[831.6,-1020.4,4.4],[4437.4,4695.8,4.3],[4284.0,156.9,4.3],[1926.9,4085.8,4.3],[799.9,-1183.4,4.3],[797.9,-1383.8,4.3],[693.0,-1395.3,4.3],[347.5,3143.3,4.3],[-131.9,3344.1,4.3],[3650.0,2164.0,4.3],[3354.9,4540.5,4.3],[21.5,-317.3,4.3],[-422.2,-540.1,4.3],[5449.8,3453.2,4.2],[3715.9,2346.0,4.2],[3442.3,-862.9,4.2],[1147.8,3655.4,4.2],[564.4,2920.7,4.2],[3868.6,-890.3,4.2],[722.9,-1190.2,4.2],[5018.4,3765.0,4.2],[4842.5,816.7,4.2],[4825.4,-589.4,4.2],[4653.2,3022.1,4.2],[4458.2,4211.8,4.2],[4425.9,4143.7,4.2],[4513.4,788.6,4.2],[4363.1,4134.0,4.2],[3687.5,4568.8,4.2],[956.6,3524.3,4.2],[5887.9,2330.1,4.1],[4536.4,417.1,4.1],[4310.9,4205.5,4.1],[4402.8,-319.4,4.1],[4193.3,-841.3,4.1],[3761.3,-845.7,4.1],[1387.2,3725.4,4.1],[5792.3,2020.4,4.1],[5582.2,1347.3,4.0],[4648.7,748.7,4.0],[4427.8,4263.2,4.0],[4336.7,4259.3,4.0],[3582.0,4571.3,4.0],[3595.1,2049.2,4.0],[3453.3,-792.2,4.0],[1697.5,4026.8,4.0],[1118.5,3517.1,4.0],[222.0,2874.4,4.0],[5345.1,1059.6,4.0],[4958.1,3776.5,4.0],[4809.5,931.3,4.0],[4185.3,4266.9,4.0],[4083.6,3770.6,4.0],[921.2,-1554.1,4.0],[746.7,-925.7,4.0],[527.1,-1539.4,4.0],[71.9,-427.6,4.0],[-628.9,1415.1,4.0],[5894.7,1680.4,3.9],[4536.0,589.3,3.9],[4343.5,4017.2,3.9],[4035.3,4158.6,3.9],[3731.3,3463.9,3.9],[2693.3,-1422.0,3.9],[1006.2,2858.8,3.9],[78.9,-100.5,3.9],[4426.4,3887.2,3.8],[3871.5,3554.3,3.8],[3581.6,-997.5,3.8],[881.3,-1197.5,3.8],[812.3,-1309.4,3.8],[5590.8,1228.2,3.8],[3612.5,3367.5,3.8],[2782.0,-1523.6,3.8],[2002.5,-1370.8,3.8],[746.7,-1417.6,3.8],[-37.5,-333.9,3.8],[-164.9,-395.6,3.8],[-473.7,1154.7,3.8],[5619.2,2206.2,3.8],[5475.9,1121.4,3.8],[5162.3,3848.5,3.8],[4979.0,910.4,3.8],[4544.7,3094.7,3.8],[4488.9,3823.1,3.8],[4357.7,4752.1,3.8],[4525.6,-644.4,3.8],[3777.9,-1069.9,3.8],[3621.9,2243.6,3.8],[3594.5,-1053.2,3.8],[3329.0,4490.2,3.8],[2045.7,4182.3,3.8],[1726.8,4245.9,3.8],[1784.8,-1619.0,3.8],[1423.4,3783.2,3.8],[1232.1,-37.1,3.8],[555.3,3050.3,3.8],[626.6,-1155.7,3.8],[5430.4,1035.2,3.7],[4816.3,3970.7,3.7],[4640.0,4149.3,3.7],[4587.0,3992.5,3.7],[3637.3,4591.2,3.7],[1272.3,3126.7,3.7],[886.9,-1327.2,3.7],[665.8,-1333.2,3.7],[489.9,-1245.9,3.7],[-14.6,-459.4,3.7],[-371.2,1057.2,3.7],[4952.0,1049.8,3.6],[4683.4,4284.7,3.6],[4825.1,-828.3,3.6],[4627.2,2971.8,3.6],[4767.8,-802.6,3.6],[4664.3,875.9,3.6],[4467.7,379.1,3.6],[3729.5,3340.9,3.6],[994.9,2795.1,3.6],[630.5,-1246.9,3.6],[404.1,3135.2,3.6],[6066.8,1680.8,3.5],[5946.6,1781.0,3.5],[5938.4,1643.7,3.5],[4691.6,3108.1,3.5],[4538.9,3804.2,3.5],[4574.8,668.2,3.5],[4552.5,533.8,3.5],[4573.8,-702.0,3.5],[3781.2,3529.3,3.5],[3318.5,4405.4,3.5],[2657.0,4675.7,3.5],[941.1,3639.5,3.5],[5702.7,1897.1,3.5],[5244.1,1283.7,3.5],[5084.4,3781.9,3.5],[5020.6,3958.3,3.5],[4642.4,3847.3,3.5],[4753.0,774.3,3.5],[4557.6,4760.6,3.5],[4380.9,192.7,3.5],[4187.6,-708.0,3.5],[4056.4,-762.8,3.5],[1109.9,3063.5,3.5],[1012.7,3526.7,3.5],[5355.9,1379.8,3.4],[5106.6,3919.9,3.4],[5015.9,3905.4,3.4],[2847.0,-1482.2,3.4],[1831.2,-1638.1,3.4],[1161.7,-33.1,3.4],[497.5,-1424.7,3.4],[-43.3,3246.0,3.4],[-454.4,1278.5,3.4],[-630.1,1523.9,3.4],[5745.7,2369.7,3.4],[5322.0,3402.1,3.4],[3638.6,-1016.1,3.4],[2461.8,4720.1,3.4],[1983.4,-1417.3,3.4],[937.3,-372.9,3.4],[833.4,-1227.6,3.4],[125.9,2986.3,3.4],[-2.9,3532.4,3.4],[5696.4,2125.2,3.3],[5361.3,3551.3,3.3],[5142.0,1124.7,3.3],[4756.3,4797.3,3.3],[4771.0,4126.8,3.3],[4493.3,520.7,3.3],[4065.2,-885.4,3.3],[3853.2,3405.9,3.3],[3783.8,3304.6,3.3],[3365.7,2812.3,3.3],[1847.8,-1532.0,3.3],[1291.3,3584.3,3.3],[1014.2,3656.7,3.3],[-459.4,983.1,3.3],[-491.0,1066.1,3.3],[-569.3,1252.5,3.3],[6011.6,1657.3,3.3],[5658.0,2285.1,3.3],[5196.2,3797.2,3.3],[5133.0,3794.5,3.3],[4381.4,4282.3,3.3],[4529.7,490.6,3.3],[4349.7,3954.2,3.3],[4496.1,-529.7,3.3],[4465.9,-151.5,3.3],[4346.7,416.1,3.3],[4137.4,4728.6,3.3],[3518.1,4586.1,3.3],[2064.6,4232.2,3.3],[1523.2,3748.8,3.3],[599.0,-1332.5,3.3],[51.1,3092.0,3.3],[-30.3,1630.4,3.3],[-523.3,1163.1,3.3],[-457.8,-692.7,3.3],[-632.9,1344.6,3.3],[5841.8,1685.2,3.3],[4755.5,3996.2,3.3],[4707.2,4057.3,3.3],[4526.9,-264.9,3.3],[3813.3,3355.0,3.3],[3837.3,-1060.3,3.3],[3670.3,2263.2,3.3],[2023.4,4293.7,3.3],[1503.6,2894.2,3.3],[1655.0,-1870.5,3.3],[1375.3,3099.5,3.3],[504.3,-925.5,3.3],[513.2,-1297.6,3.3],[-438.0,1223.0,3.3],[5929.4,2180.8,3.2],[5917.8,2289.2,3.2],[5665.6,2025.5,3.2],[4771.1,-714.7,3.2],[4410.6,482.0,3.2],[4337.7,-30.5,3.2],[3950.7,3673.6,3.2],[3563.5,1886.2,3.2],[3407.3,-948.7,3.2],[2816.2,-1420.3,3.2],[1280.1,3682.2,3.2],[935.5,2869.9,3.2],[1029.8,-1219.2,3.2],[780.7,-980.4,3.2],[-523.9,1423.1,3.2],[-521.3,1117.5,3.2],[5605.2,1302.6,3.1],[5409.4,3412.8,3.1],[5445.0,1432.8,3.1],[5104.8,926.4,3.1],[4934.8,3993.3,3.1],[4901.5,-807.4,3.1],[4548.1,-594.2,3.1],[4291.1,318.8,3.1],[4257.6,-785.8,3.1],[4009.0,4691.5,3.1],[3730.3,-1107.1,3.1],[2419.1,4651.5,3.1],[1623.9,-1801.6,3.1],[1130.2,2836.0,3.1],[467.5,3130.9,3.1],[506.7,-1146.8,3.1],[2.0,3335.8,3.1],[-59.6,3624.8,3.1],[-286.3,-513.2,3.1],[-585.5,1304.5,3.1],[5502.6,1073.4,3.0],[4638.1,4275.7,3.0],[4563.2,4630.9,3.0],[4556.7,3140.9,3.0],[4343.9,4417.7,3.0],[4206.3,4187.0,3.0],[4228.5,2930.1,3.0],[3872.0,3624.5,3.0],[3934.7,-1038.6,3.0],[3684.0,3254.6,3.0],[3575.5,3246.5,3.0],[2661.6,4567.0,3.0],[2550.5,4618.5,3.0],[1656.1,4172.6,3.0],[1660.6,4067.4,3.0],[1485.7,2984.8,3.0],[1040.8,2790.1,3.0],[1037.0,-1141.6,3.0],[928.4,-1230.6,3.0],[775.5,-1022.8,3.0],[52.1,3151.7,3.0],[6.6,3392.2,3.0],[161.7,-392.1,3.0],[83.0,-30.1,3.0],[4756.7,932.5,2.9],[4583.9,4558.0,2.9],[4629.3,3168.6,2.9],[4720.1,885.3,2.9],[4620.7,-485.7,2.9],[4407.8,302.7,2.9],[4401.5,39.0,2.9],[4401.4,-368.6,2.9],[4343.6,324.6,2.9],[3739.9,4574.5,2.9],[3846.5,-947.5,2.9],[3631.5,2103.5,2.9],[3516.6,2980.4,2.9],[993.6,-1111.9,2.9],[37.2,-28.5,2.9],[-176.8,-445.3,2.9],[4935.1,3821.2,2.9],[4880.5,3948.8,2.9],[4575.5,3851.4,2.9],[4507.6,3058.0,2.9],[4316.5,4156.5,2.9],[4405.6,436.1,2.9],[4148.3,4226.6,2.9],[3852.8,3251.3,2.9],[3724.6,3291.5,2.9],[2115.0,-1453.8,2.9],[885.8,-1056.8,2.9],[592.7,-1596.3,2.9],[145.4,3187.4,2.9],[-207.7,684.7,2.9],[-332.1,964.0,2.9],[-424.9,1163.8,2.9],[5811.8,1975.5,2.9],[5541.5,1148.8,2.9],[5519.9,1488.7,2.9],[5474.5,1483.3,2.9],[5490.2,1034.2,2.9],[5392.7,1423.5,2.9],[5311.5,1349.8,2.9],[5109.8,3270.0,2.9],[5031.5,4770.4,2.9],[5119.2,1165.9,2.9],[4867.7,4658.0,2.9],[4986.9,-751.1,2.9],[4710.3,-773.5,2.9],[4582.1,580.7,2.9],[4619.4,-700.1,2.9],[4504.9,-571.5,2.9],[4468.4,-46.0,2.9],[4403.7,-259.6,2.9],[4377.5,-222.1,2.9],[4284.0,-580.9,2.9],[4014.9,4635.5,2.9],[3931.2,4210.3,2.9],[4136.5,-745.4,2.9],[3896.6,3460.5,2.9],[3723.7,4626.5,2.9],[3911.8,-1078.2,2.9],[3671.1,2326.5,2.9],[3568.2,4317.7,2.9],[3618.4,1997.5,2.9],[3483.8,4321.1,2.9],[3550.1,2033.2,2.9],[3644.1,-1061.6,2.9],[3306.1,4450.6,2.9],[3462.6,-679.4,2.9],[2738.0,4587.8,2.9],[2620.1,4716.3,2.9],[2517.7,4729.5,2.9],[2499.1,4588.1,2.9],[2678.5,-1485.9,2.9],[2094.2,-1542.5,2.9],[1746.7,4601.6,2.9],[1740.6,4004.1,2.9],[1894.5,-1638.9,2.9],[1745.9,-1778.8,2.9],[1512.3,2936.7,2.9],[1467.0,3830.7,2.9],[1449.8,3657.8,2.9],[1646.2,-1747.9,2.9],[1394.4,3146.0,2.9],[1291.1,3180.2,2.9],[1302.7,2825.9,2.9],[1219.9,3693.6,2.9],[1165.5,3076.5,2.9],[592.1,2848.1,2.9],[745.1,-1052.2,2.9],[548.9,2870.9,2.9],[635.5,-1201.0,2.9],[78.1,3282.9,2.9],[0.8,3117.9,2.9],[31.1,-460.9,2.9],[-119.0,337.2,2.9],[-182.5,506.6,2.9],[-458.1,1035.9,2.9],[5659.8,1912.8,2.7],[5532.2,1447.1,2.7],[5398.0,3514.2,2.7],[5319.7,1406.4,2.7],[5244.4,1195.8,2.7],[5015.2,4822.4,2.7],[5001.7,4892.1,2.7],[4897.7,3875.8,2.7],[5002.4,-620.4,2.7],[4665.4,3802.6,2.7],[4837.5,-543.2,2.7],[4603.7,4175.9,2.7],[4626.1,702.1,2.7],[4505.3,732.0,2.7],[4321.5,4694.3,2.7],[4507.3,-216.5,2.7],[4445.6,321.9,2.7],[4355.4,704.5,2.7],[4335.0,197.7,2.7],[4311.1,98.3,2.7],[3876.9,4657.7,2.7],[3822.4,3552.2,2.7],[3706.6,3220.4,2.7],[3832.0,-856.8,2.7],[3652.1,2360.8,2.7],[3600.5,3317.8,2.7],[3614.3,1930.6,2.7],[3572.8,-709.8,2.7],[2694.4,4540.3,2.7],[2577.3,4732.0,2.7],[1992.3,4773.7,2.7],[1744.1,-1817.5,2.7],[982.1,-1252.9,2.7],[842.2,-1269.4,2.7],[706.7,-1057.4,2.7],[-11.0,3475.8,2.7],[-101.2,3612.5,2.7],[-89.2,3251.1,2.7],[62.4,-287.5,2.7],[-27.1,1718.4,2.7],[-69.8,-482.8,2.7],[-507.3,1364.0,2.7],[-527.9,-614.9,2.7],[6027.2,1703.7,2.6],[5875.8,1792.1,2.6],[5860.1,2076.0,2.6],[5799.5,1932.8,2.6],[5700.2,2364.2,2.6],[5448.3,1520.8,2.6],[5341.8,3350.2,2.6],[5375.2,1011.7,2.6],[4993.5,1146.4,2.6],[4839.0,3933.0,2.6],[4765.5,4172.3,2.6],[4694.4,747.2,2.6],[4518.3,4530.6,2.6],[4516.9,4235.4,2.6],[4458.3,3962.4,2.6],[4569.9,618.9,2.6],[4392.7,3935.0,2.6],[4358.4,-103.4,2.6],[4321.3,25.0,2.6],[4135.9,4106.7,2.6],[4126.9,2922.2,2.6],[3919.2,3507.1,2.6],[3772.5,3486.8,2.6],[3618.5,4291.8,2.6],[3563.0,3291.6,2.6],[3478.3,4612.5,2.6],[2350.8,4687.2,2.6],[1860.1,4332.4,2.6],[1681.9,4226.4,2.6],[1601.7,4131.6,2.6],[968.1,2927.5,2.6],[614.2,-1440.8,2.6],[527.9,-1476.1,2.6],[189.0,2908.2,2.6],[115.0,-285.2,2.6],[-18.6,-283.9,2.6],[-301.7,3537.1,2.6],[5963.0,2217.4,2.6],[5868.7,2287.1,2.6],[5843.7,2377.4,2.6],[5199.9,3874.7,2.6],[5064.8,3911.0,2.6],[4858.5,4871.9,2.6],[4885.1,969.6,2.6],[4729.4,4195.3,2.6],[4758.8,-757.3,2.6],[4556.3,3889.3,2.6],[4708.4,-481.9,2.6],[4671.8,-775.1,2.6],[4600.1,-743.1,2.6],[4247.7,4202.8,2.6],[4412.7,106.2,2.6],[4232.2,3991.3,2.6],[4339.3,587.9,2.6],[4064.1,3815.5,2.6],[3544.1,3322.4,2.6],[2704.7,-1523.4,2.6],[2321.7,4710.5,2.6],[2331.5,4317.5,2.6],[1906.6,4640.1,2.6],[1907.8,4039.3,2.6],[1753.3,4282.2,2.6],[1696.7,4455.4,2.6],[1872.0,-1604.8,2.6],[1537.6,2839.4,2.6],[889.6,-1144.4,2.6],[881.4,-1527.7,2.6],[604.2,2894.3,2.6],[-28.5,1588.3,2.6],[-118.6,3281.5,2.6],[-292.0,-464.2,2.6],[5770.3,1959.7,2.5],[5296.1,1299.9,2.5],[5232.3,1230.5,2.5],[4517.6,363.6,2.5],[4445.9,726.0,2.5],[4162.2,3904.0,2.5],[4286.1,-630.0,2.5],[4255.9,-828.1,2.5],[3994.6,3633.3,2.5],[4152.4,-871.2,2.5],[3809.8,3270.5,2.5],[3655.0,3439.6,2.5],[2738.5,4658.1,2.5],[2248.4,4781.2,2.5],[2113.9,-1510.1,2.5],[1832.0,-1574.9,2.5],[1093.2,2795.8,2.5],[955.7,-1046.7,2.5],[844.2,-1069.1,2.5],[673.3,-851.5,2.5],[603.7,-868.6,2.5],[184.9,-359.5,2.5],[-65.3,395.7,2.5],[5975.1,2263.6,2.5],[5646.2,1986.0,2.5],[5445.2,3396.8,2.5],[5166.7,1203.1,2.5],[4955.8,-597.8,2.5],[4883.5,843.1,2.5],[4710.0,4321.0,2.5],[4825.1,977.6,2.5],[4707.4,3150.9,2.5],[4640.0,4314.5,2.5],[4478.3,4725.6,2.5],[4487.4,3939.0,2.5],[4499.0,2931.2,2.5],[4542.8,-306.3,2.5],[4519.2,-493.6,2.5],[4511.1,-715.3,2.5],[4293.3,2975.0,2.5],[4378.3,744.2,2.5],[4374.5,-643.8,2.5],[4369.4,-605.4,2.5],[4118.3,4682.1,2.5],[4119.5,3013.3,2.5],[4069.4,3854.4,2.5],[4108.0,2953.1,2.5],[3990.0,3165.8,2.5],[3948.3,3729.7,2.5],[3895.0,4152.5,2.5],[4070.5,-927.4,2.5],[3659.3,3176.3,2.5],[3580.3,2231.3,2.5],[3548.2,2078.8,2.5],[3673.8,-1098.9,2.5],[3532.1,2127.3,2.5],[3643.8,-727.8,2.5],[3542.0,-974.6,2.5],[3302.8,2721.8,2.5],[3408.9,-903.0,2.5],[3009.8,-2002.2,2.5],[2810.6,-2028.3,2.5],[2481.4,4756.0,2.5],[2723.5,-1389.1,2.5],[2275.5,4722.6,2.5],[2101.7,4680.0,2.5],[2103.2,4645.0,2.5],[2055.7,4112.4,2.5],[2035.3,4343.4,2.5],[1911.6,4605.1,2.5],[1894.6,4674.7,2.5],[1856.7,4002.0,2.5],[1827.2,4362.6,2.5],[1714.3,4702.1,2.5],[1716.4,4653.0,2.5],[1690.2,4525.4,2.5],[1688.2,4490.2,2.5],[1662.0,4281.8,2.5],[1581.4,4194.0,2.5],[1826.0,-1680.5,2.5],[1586.8,3741.0,2.5],[1535.4,4037.4,2.5],[1536.9,4002.4,2.5],[1493.9,3775.7,2.5],[1715.9,-1734.4,2.5],[1449.5,3910.8,2.5],[1447.5,3875.6,2.5],[1459.6,3018.8,2.5],[1373.7,3218.9,2.5],[1275.7,2800.1,2.5],[1049.9,2987.2,2.5],[1081.4,-1192.4,2.5],[953.1,-330.1,2.5],[829.3,-967.8,2.5],[568.7,2819.0,2.5],[516.6,2806.2,2.5],[536.2,-1588.2,2.5],[154.2,2899.6,2.5],[68.9,3331.7,2.5],[183.1,-317.4,2.5],[122.1,-123.3,2.5],[-51.2,231.2,2.5],[-145.4,543.4,2.5],[-275.3,3411.8,2.5],[-364.1,3516.9,2.5],[-243.8,627.0,2.5],[-388.6,-503.5,2.5],[5647.0,2130.1,2.5],[5614.1,2160.3,2.5],[5529.1,1109.7,2.5],[4878.6,3910.1,2.5],[4795.3,-541.5,2.5],[4672.7,-469.4,2.5],[4488.9,-688.1,2.5],[4414.0,239.7,2.5],[3926.9,4638.8,2.5],[4117.5,-876.2,2.5],[3480.7,4556.4,2.5],[2913.9,-1897.4,2.5],[2011.3,4739.4,2.5],[1712.2,4420.9,2.5],[1521.5,3706.6,2.5],[1392.8,3184.6,2.5],[1079.7,3030.6,2.5],[979.5,-455.5,2.5],[932.7,-429.4,2.5],[876.3,-997.4,2.5],[571.0,3093.2,2.5],[165.3,-65.2,2.5],[143.0,-38.1,2.5],[-101.7,1820.6,2.5],[-121.4,1788.1,2.5],[-75.3,-518.2,2.5],[-385.3,1140.9,2.5],[-564.0,1210.5,2.5],[6082.7,1720.1,2.5],[6046.6,1743.2,2.5],[5463.7,1078.7,2.5],[5331.6,3588.7,2.5],[5346.4,1439.1,2.5],[4875.9,-538.0,2.5],[3930.6,3321.4,2.5],[3886.3,3207.1,2.5],[3602.4,1880.9,2.5],[1555.8,3725.6,2.5],[1294.8,-23.9,2.5],[1023.2,-327.1,2.5],[667.8,2967.3,2.5],[525.8,3084.2,2.5],[628.9,-1373.4,2.5],[-233.7,3424.1,2.5],[-366.0,1099.6,2.5],[5382.5,3383.6,2.5],[4682.2,704.5,2.5],[4525.8,4190.1,2.5],[4584.9,-469.7,2.5],[4314.7,4771.3,2.5],[4481.6,-189.5,2.5],[3988.2,4110.9,2.5],[3884.2,3667.2,2.5],[3892.4,3393.5,2.5],[2154.3,-1469.7,2.5],[1243.0,2826.8,2.5],[1078.9,2967.4,2.5],[5857.6,1643.7,2.5],[4871.3,4081.9,2.5],[4467.1,4166.5,2.5],[4353.9,658.8,2.5],[3841.3,3602.2,2.5],[3647.0,2069.0,2.5],[3530.9,1909.4,2.5],[3546.3,-665.2,2.5],[1817.0,3944.1,2.5],[1618.6,-1840.5,2.5],[926.6,-1023.4,2.5],[497.5,2840.6,2.5],[-26.0,1939.8,2.5],[-227.7,3614.1,2.5],[5840.5,2043.5,2.5],[5631.4,2248.9,2.5],[5623.9,2013.2,2.5],[5590.6,1888.8,2.5],[5582.4,1178.7,2.5],[5504.4,1523.2,2.5],[5290.4,3319.9,2.5],[5215.6,3836.7,2.5],[5252.8,1326.2,2.5],[5162.3,3275.8,2.5],[4990.8,3999.2,2.5],[5016.3,3237.9,2.5],[4947.9,4672.0,2.5],[5057.1,892.7,2.5],[4927.9,3251.7,2.5],[4837.9,4122.7,2.5],[4677.6,4337.1,2.5],[4709.4,3186.1,2.5],[4776.1,972.0,2.5],[4585.5,4519.4,2.5],[4594.6,3732.8,2.5],[4449.9,4815.8,2.5],[4620.5,666.7,2.5],[4539.4,838.9,2.5],[4432.1,3016.1,2.5],[4359.6,4379.7,2.5],[4265.6,4769.2,2.5],[4296.7,4043.3,2.5],[4289.8,3877.8,2.5],[4480.3,-653.3,2.5],[4267.6,2917.7,2.5],[4368.1,490.8,2.5],[4337.3,60.8,2.5],[4322.3,-737.4,2.5],[4076.9,4747.1,2.5],[4085.5,4136.1,2.5],[4115.0,3118.5,2.5],[4035.7,4724.2,2.5],[4029.6,3799.9,2.5],[4213.2,-650.7,2.5],[3979.2,4648.0,2.5],[4006.9,3099.8,2.5],[3991.5,3130.8,2.5],[3921.0,3545.8,2.5],[3889.1,4208.5,2.5],[3630.8,4661.2,2.5],[3807.8,-1110.8,2.5],[3658.4,2213.5,2.5],[3550.9,4640.2,2.5],[3609.0,3202.2,2.5],[3628.7,2331.7,2.5],[3512.9,4297.8,2.5],[3565.5,3070.4,2.5],[3588.9,2277.3,2.5],[3574.3,1960.5,2.5],[3551.8,1994.7,2.5],[3501.2,1946.8,2.5],[3611.7,-715.1,2.5],[3308.6,4556.1,2.5],[3285.9,4347.8,2.5],[3273.5,4554.6,2.5],[3499.7,-972.9,2.5],[3419.5,-821.7,2.5],[3190.3,4445.6,2.5],[2764.4,4627.6,2.5],[2712.9,4681.6,2.5],[2819.5,-1989.3,2.5],[2815.6,-2063.2,2.5],[2762.1,-1387.5,2.5],[2780.5,-1899.6,2.5],[2449.2,4768.7,2.5],[2387.9,4723.9,2.5],[2147.3,4190.1,2.5],[2133.0,4358.1,2.5],[1960.4,4368.3,2.5],[1929.0,4774.5,2.5],[2034.7,-1302.7,2.5],[1652.9,4330.6,2.5],[1519.9,3660.8,2.5],[1535.6,2804.2,2.5],[1331.1,3557.9,2.5],[1346.6,3196.7,2.5],[1308.1,2783.9,2.5],[975.0,3669.1,2.5],[1097.8,-18.2,2.5],[991.1,-314.4,2.5],[625.3,-1289.3,2.5],[633.1,-1471.6,2.5],[579.7,-1456.3,2.5],[549.9,-1334.6,2.5],[463.2,-1032.7,2.5],[260.1,2805.8,2.5],[-20.9,1820.5,2.5],[-18.6,1683.6,2.5],[11.9,-258.0,2.5],[-79.5,1712.6,2.5],[-151.1,3301.1,2.5],[-229.5,3656.2,2.5],[-142.2,-352.4,2.5],[-195.0,471.0,2.5],[-165.9,-536.1,2.5],[-209.5,-583.7,2.5],[-305.5,1000.3,2.5],[-408.2,936.1,2.5],[-340.6,-642.0,2.5],[-553.8,1548.3,2.5],[-526.3,-653.5,2.5],[5754.1,1927.4,2.5],[5539.3,1363.1,2.5],[5334.6,3518.6,2.5],[5307.6,3492.8,2.5],[5195.4,944.3,2.5],[4950.8,4029.1,2.5],[4940.5,3860.0,2.5],[4645.4,3204.4,2.5],[4327.7,4058.7,2.5],[4360.3,16.1,2.5],[4221.1,3021.1,2.5],[3999.7,3594.9,2.5],[3970.7,3288.0,2.5],[2059.3,4274.2,2.5],[1823.2,4292.2,2.5],[1041.8,-431.7,2.5],[60.2,-484.3,2.5],[-391.0,-612.5,2.5],[5139.4,3893.2,2.5],[4698.3,4018.3,2.5],[4556.7,4289.8,2.5],[3802.9,4254.0,2.5],[2460.1,4597.0,2.5],[1272.1,-67.0,2.5],[1031.9,-1103.2,2.5],[995.4,-1073.1,2.5],[724.3,-1141.0,2.5],[508.4,-1185.4,2.5],[49.4,-66.7,2.5],[6044.2,1634.1,2.5],[5196.1,3389.7,2.5],[4656.8,3756.5,2.5],[4000.1,3257.6,2.5],[2431.5,4690.7,2.5],[2145.5,-1347.1,2.5],[4460.3,3997.6,2.5],[4449.4,3842.5,2.5],[4182.2,-666.1,2.5],[3918.6,3356.0,2.5],[3715.5,3505.4,2.5],[3392.3,4570.2,2.5],[2000.5,-1325.2,2.5],[-70.6,1913.3,2.5],[-303.5,-605.3,2.5],[5811.4,2393.6,2.5],[5657.0,2390.5,2.5],[5479.7,3493.2,2.5],[5296.5,3587.2,2.5],[5407.5,995.5,2.5],[5174.1,3901.7,2.5],[5236.1,977.7,2.5],[5122.0,3231.9,2.5],[5201.5,1211.6,2.5],[5147.1,924.6,2.5],[5008.5,3339.5,2.5],[4844.0,3898.1,2.5],[4774.5,4207.8,2.5],[4895.0,1068.4,2.5],[4742.4,4301.3,2.5],[4696.2,3821.5,2.5],[4797.7,797.3,2.5],[4572.0,4669.9,2.5],[4565.2,4174.2,2.5],[4677.9,-507.8,2.5],[4456.4,3923.6,2.5],[4619.0,-773.9,2.5],[4380.4,4714.4,2.5],[4237.2,3956.4,2.5],[4334.3,376.9,2.5],[4178.2,3939.8,2.5],[4205.5,3055.6,2.5],[4303.7,-548.5,2.5],[4116.6,3736.9,2.5],[4271.9,110.7,2.5],[4095.5,3163.3,2.5],[4051.1,4117.1,2.5],[4083.1,-730.1,2.5],[3973.6,-798.0,2.5],[3782.9,3571.5,2.5],[3715.0,4253.8,2.5],[3688.0,4639.1,2.5],[3659.7,4233.8,2.5],[3613.9,-1094.5,2.5],[3271.9,2706.4,2.5],[3220.3,1695.9,2.5],[2548.7,4579.7,2.5],[2174.1,-1440.7,2.5],[1787.8,4297.7,2.5],[1791.4,3967.6,2.5],[1899.7,-1677.4,2.5],[1410.0,3684.2,2.5],[1303.5,3219.4,2.5],[1181.5,3688.5,2.5],[1205.6,2797.1,2.5],[1142.3,2797.9,2.5],[933.7,2911.9,2.5],[1055.8,-350.3,2.5],[655.1,2935.1,2.5],[807.1,-940.7,2.5],[786.8,-1451.0,2.5],[630.4,-1408.5,2.5],[558.4,-1615.4,2.5],[462.7,-1103.0,2.5],[204.9,3193.4,2.5],[29.5,3185.9,2.5],[5.0,3430.8,2.5],[-7.4,3226.5,2.5],[-16.5,1553.7,2.5],[-49.8,361.2,2.5],[-334.0,3553.3,2.5],[-264.9,-438.5,2.5],[-339.5,-501.4,2.5],[5933.7,2244.3,2.5],[5593.0,1997.8,2.5],[4985.3,-712.5,2.5],[4862.8,-805.6,2.5],[4526.6,3926.6,2.5],[4454.2,4468.1,2.5],[4363.0,2988.6,2.5],[4496.1,-610.5,2.5],[4415.9,686.0,2.5],[4230.3,4282.9,2.5],[4302.7,213.9,2.5],[4172.2,3096.3,2.5],[4268.0,201.9,2.5],[4077.1,3675.5,2.5],[4083.5,3197.9,2.5],[4061.1,3228.6,2.5],[4232.9,-864.2,2.5],[3806.3,-829.8,2.5],[1436.1,2993.2,2.5],[608.9,2947.2,2.5],[760.1,-1157.0,2.5],[669.1,-1164.4,2.5],[-11.7,3082.3,2.5],[-123.6,3643.1,2.5],[5395.5,3573.9,2.5],[5230.8,3317.4,2.5],[5079.2,3739.5,2.5],[4996.2,4856.7,2.5],[4463.6,2936.7,2.5],[4376.6,3983.5,2.5],[4463.2,-7.6,2.5],[4260.2,4322.8,2.5],[4421.2,71.4,2.5],[4327.9,527.7,2.5],[3884.2,-844.0,2.5],[3728.4,2300.9,2.5],[3665.9,2119.0,2.5],[1891.6,4007.0,2.5],[907.7,3518.7,2.5],[870.5,-1110.1,2.5],[623.1,-1566.9,2.5],[-25.5,3650.8,2.5]],"j":[[1215.9,-1102.2],[1145.5,-1091.3],[1077.6,-1047.0],[1146.6,-1014.2],[1214.0,-1011.7],[1014.6,-988.1],[1081.5,-981.0],[1143.3,-971.0],[1287.1,-961.2],[1214.9,-952.2],[950.5,-936.6],[1015.1,-929.5],[1078.5,-924.4],[1141.1,-909.3],[1284.6,-893.2],[1214.8,-889.7],[1070.9,-870.8],[948.7,-869.4],[1137.9,-857.8],[1005.3,-857.4],[1215.6,-825.5],[1284.5,-824.7],[949.3,-805.5],[1071.2,-806.6],[1137.1,-796.5],[1013.8,-793.9],[1348.1,-766.0],[1213.0,-758.0],[1277.4,-761.1],[1071.2,-758.6],[1137.0,-735.8],[1013.0,-715.6],[1279.5,-709.9],[1345.3,-703.6],[1212.9,-703.3],[1076.1,-691.6],[1146.2,-682.7],[1077.6,-665.3],[1286.8,-651.8],[1217.1,-653.3],[1345.5,-646.2],[1405.0,-644.5],[1018.8,-648.5],[1150.4,-630.8],[1288.7,-618.5],[1341.1,-607.9],[1221.2,-602.7],[1405.2,-594.9],[1023.0,-590.6],[1088.1,-585.4],[1154.5,-579.7],[1224.9,-567.4],[1339.3,-561.8],[1285.7,-558.7],[1083.0,-560.5],[1414.9,-532.8],[1154.6,-548.5],[1105.9,-540.3],[1229.0,-527.2],[1049.3,-542.4],[1186.4,-535.9],[1260.1,-528.8],[1290.9,-524.7],[1343.4,-526.9],[1109.0,-435.6],[1191.8,-427.4],[1370.1,-418.2],[1284.8,-418.7],[1448.2,-410.3],[1516.2,-403.0],[1463.4,-390.0],[1132.5,-394.4],[1531.0,-375.4],[1199.6,-379.3],[1376.9,-373.6],[1283.5,-368.2],[1141.6,-338.3],[1380.9,-320.0],[1292.1,-318.8],[1458.5,-310.7],[1202.9,-314.1],[1531.4,-296.6],[1380.5,-260.9],[1289.3,-253.8],[1202.0,-255.7],[1533.7,-236.6],[1613.2,-224.2],[1160.8,-218.3],[1388.7,-206.0],[1209.8,-196.9],[1294.9,-180.5],[1605.3,-162.8],[1380.5,-128.7],[1459.4,-115.7],[1615.4,-112.0],[1301.0,-110.4],[1535.5,-97.2],[1616.3,-82.5],[1476.4,-79.3],[1350.4,-70.7],[1413.2,-71.0],[1514.3,-61.9],[1663.4,-46.5],[1598.2,-52.1],[1405.7,9.0],[1475.9,13.1],[1570.8,20.9],[1646.4,31.9],[1699.1,45.5],[1426.5,53.6],[1470.5,62.0],[1551.2,69.7],[1619.0,77.9],[1685.2,89.5],[1468.8,111.8],[1684.5,133.2],[1547.0,135.3],[1470.9,158.5],[1550.4,189.1],[1620.7,194.3],[1472.1,203.3],[1628.6,228.5],[1549.5,248.6],[1470.8,263.1],[1545.2,304.0],[4309.8,3175.5],[4529.1,3211.8],[4413.4,3216.5],[4217.8,3220.0],[4695.8,3268.8],[4322.3,3268.5],[4469.6,3304.4],[4757.1,3333.0],[4373.9,3316.8],[4845.5,3360.8],[4103.8,3317.4],[4691.3,3354.9],[4890.7,3381.8],[4616.4,3374.8],[4322.4,3385.4],[4651.0,3399.7],[4278.9,3392.5],[4003.1,3386.2],[4291.3,3399.4],[4654.2,3417.0],[4238.1,3443.0],[5044.9,3500.3],[5175.5,3538.0],[5091.6,3536.3],[4513.5,3494.2],[4013.4,3481.3],[4416.8,3499.5],[4807.4,3531.1],[4564.7,3529.5],[4058.4,3521.5],[4306.2,3543.8],[4716.6,3570.6],[4568.3,3568.3],[4623.1,3572.5],[4904.0,3585.0],[4220.7,3571.0],[4763.0,3595.7],[4420.5,3578.3],[4963.5,3607.3],[4516.3,3591.9],[4477.5,3596.0],[5005.5,3624.1],[4665.2,3618.5],[4962.3,3654.1],[4565.2,3652.9],[5054.0,3661.1],[4325.5,3618.3],[4818.2,3638.7],[4665.7,3674.9],[4806.4,3651.9],[5134.8,3677.2],[4114.4,3633.8],[4619.7,3653.1],[4723.7,3665.9],[4907.4,3677.5],[4475.5,3691.6],[4858.6,3704.5],[4168.5,3674.9],[4522.0,3678.4],[4221.9,3674.0],[4413.1,3683.1],[4759.4,3726.1],[4277.5,3727.6],[4375.3,3780.1],[4328.6,3751.1],[4411.9,3781.8],[4256.1,3782.9],[4280.6,3814.8]]};
+/* zes oude fruitbomen in de boomgaard: nummer -> gegevens (vul soort, ras enz. hier in) */
+const OUDEBOMEN=[
+  {nr:1,px:1782,py:1484,soort:'Appelboom',ras:'Groninger Kroon',notitie:''},
+  {nr:2,px:1866,py:1462,soort:'Appelboom',ras:'Notarisappel',notitie:''},
+  {nr:3,px:1956,py:1440,soort:'Appelboom',ras:'Sterappel',notitie:'Ras nog te bevestigen: Sterappel, of Rode Boskoop / Schone van Boskoop.'},
+  {nr:4,px:1758,py:1548,soort:'Perenboom',ras:'Gieser Wildeman (stoofpeer)',notitie:''},
+  {nr:5,px:1834,py:1530,soort:'Perenboom (handpeer)',ras:'Juttepeer',notitie:'Ras nog te bevestigen: Juttepeer, of Beurré Hardy / Légipont.'},
+  {nr:6,px:1904,py:1518,soort:'Kers',ras:'Meikers',notitie:'Ras nog te bevestigen: Meikers, of Kordia / Varikse Zwarte.'}];
+let boomEls=[];
+const VEG={"t":[[1136,2208,6.5],[1176,2134,6.5],[1060,2244,6.5],[1173,2050,6.5],[1183,2278,6.5],[986,2284,6.5],[1170,1966,6.5],[1223,2204,6.5],[1092,2136,6.5],[1260,2128,6.5],[914,2329,6.5],[1186,1883,6.5],[988,2200,6.5],[1107,2314,6.5],[1257,2044,6.5],[1281,1613,6.5],[1212,1803,6.5],[1229,1719,6.5],[1089,2052,6.5],[839,2367,6.5],[1317,1537,6.5],[1033,2354,6.5],[1240,2340,6.5],[1307,2198,6.5],[912,2244,6.5],[1098,1923,6.5],[1250,1940,6.5],[1010,2118,6.5],[1343,2113,6.5],[1164,2376,6.5],[758,2390,6.5],[961,2399,6.5],[837,2283,6.5],[1399,1517,6.5],[1201,1639,6.5],[914,2160,6.5],[1309,1693,6.5],[1301,2282,6.5],[1129,1821,6.5],[1275,1859,6.5],[1039,1984,6.5],[1306,1453,6.5],[1292,1776,6.5],[1328,1999,6.5],[1365,1606,6.5],[1233,1544,6.5],[1147,1739,6.5],[1285,2411,6.5],[1090,2416,6.5],[818,2449,6.5],[1051,1853,6.5],[1390,2183,6.5],[902,2459,6.5],[674,2395,6.5],[756,2306,6.5],[976,2041,6.5],[839,2199,6.5],[1209,2447,6.5],[1346,2353,6.5],[1483,1506,6.5],[1222,1460,6.5],[1019,2461,6.5],[1447,1586,6.5],[1415,2070,6.5],[880,2083,6.5],[1393,1698,6.5],[736,2471,6.5],[1119,1659,6.5],[2116,2519,6.5],[1384,2267,6.5],[1338,1915,6.5],[2031,2503,6.5],[1153,1570,6.5],[1355,1832,6.5],[1268,1378,6.5],[1388,1433,6.5],[992,1914,6.5],[1259,193,6.5],[1344,2471,6.5],[1064,1768,6.5],[672,2311,6.5],[758,2222,6.5],[1305,269,6.5],[1406,1965,6.5],[831,2532,6.5],[1135,2487,6.5],[1729,368,6.5],[796,2127,6.5],[1666,476,6.5],[1947,2521,6.5],[944,2532,6.5],[1350,1358,6.5],[599,2433,6.5],[2513,1370,6.5],[1462,2140,6.5],[2200,2523,6.5],[1064,2532,6.5],[1728,284,6.5],[1466,1402,6.5],[1268,2505,6.3],[660,2505,6.3],[2508,1468,6.2],[932,1970,6.2],[1466,2271,6.1],[1146,1489,6.0],[734,2552,5.9],[602,2353,5.9],[1191,235,5.9],[1045,1690,5.9],[991,1800,5.9],[1411,2399,5.8],[1625,594,5.8],[2508,1291,5.8],[1542,1453,5.6],[2181,2608,5.6],[1975,2447,5.6],[1194,2537,5.5],[837,2019,5.4],[1545,1551,5.4],[2721,1621,5.3],[1398,2525,5.3],[2405,1503,5.2],[1081,1593,5.2],[1459,1660,5.1],[1168,168,5.1],[1402,1773,5.1],[2401,1404,5.0],[1182,1398,4.9],[1477,2030,4.9],[2095,2590,4.9],[1512,1620,4.8],[1269,332,4.7],[950,1855,4.7],[2689,1677,4.7],[1360,316,4.7],[1330,180,4.7],[2043,2432,4.6],[1417,2331,4.6],[1321,2551,4.6],[1460,1723,4.6],[1236,1314,4.6],[2015,2572,4.4],[2139,2452,4.4],[2757,1569,4.3],[1285,129,4.2],[1483,2206,4.2],[1670,406,4.2],[1424,1836,4.1],[2661,1730,4.0],[1509,2091,4.0],[2506,1564,4.0],[1593,1491,4.0],[1398,1884,4.0],[2797,1524,3.9],[695,2248,3.9],[1099,1531,3.7],[1478,442,3.7],[1112,178,3.7],[695,2199,3.7],[2432,1576,3.7],[1298,1318,3.7],[1510,533,3.6],[1793,289,3.5],[1753,224,3.4],[2212,2460,3.4],[1369,264,3.4],[1235,133,3.4],[2636,1775,3.4],[1566,600,3.4],[2831,1464,3.3],[1408,2470,3.3],[1581,555,3.3],[2048,976,3.2],[2090,2450,3.1],[1411,1371,3.1],[931,1902,3.1],[2278,685,3.1],[1518,462,3.1],[804,2065,3.1],[1043,1632,3.1],[2930,1361,3.0],[2458,1318,3.0],[2862,1411,3.0],[1244,256,3.0],[1207,1353,2.9],[1518,2176,2.9],[1454,507,2.9],[622,2276,2.9],[1455,1929,2.9],[2563,1278,2.9],[1670,351,2.8],[2486,1523,2.8],[1609,497,2.8],[2489,1239,2.8],[1144,1431,2.8],[2573,1371,2.8],[2475,1420,2.8],[2421,1454,2.8],[1004,2540,2.8],[888,2554,2.8],[1398,1322,2.8],[1008,1746,2.8],[897,1924,2.7],[1928,2577,2.6],[1277,2567,2.6],[2959,1384,2.6],[750,2164,2.5],[2894,1360,2.5],[654,2255,2.5],[2625,1812,2.5],[1786,361,2.4],[884,1998,2.4],[2416,1359,2.4],[2463,1260,2.4],[1451,1767,2.3],[2453,1610,2.3],[1437,2492,2.3],[1133,135,2.3],[1251,290,2.3],[1703,432,2.3],[1548,534,2.3],[786,2567,2.3],[1459,1987,2.2],[961,1757,2.2],[2889,1391,2.2],[929,2587,2.2],[811,2585,2.2],[1773,403,2.2],[1340,224,2.2],[1012,1580,2.2],[1891,2516,2.2],[1431,1906,2.2],[1766,325,2.1],[1314,324,2.1],[2668,1638,2.1],[1696,523,2.1],[720,2170,2.1],[2437,1538,2.1],[1749,420,2.1],[993,1692,2.1],[1611,465,2.1],[2860,1444,2.0],[1370,1306,2.0],[860,2579,2.0],[2561,1472,2.0],[2244,2489,2.0],[2400,1335,2.0],[1463,1960,2.0],[1146,2541,2.0],[1327,1296,2.0],[1167,280,2.0],[1101,1463,2.0],[2560,1399,1.9],[1118,2539,1.9],[2250,703,1.9],[1011,1628,1.9],[2014,2400,1.9],[1897,2542,1.9],[1504,1664,1.9],[1254,104,1.9],[2623,1734,1.9],[1485,508,1.9],[876,1946,1.9],[1459,2322,1.9],[2561,1343,1.9],[1906,2485,1.9],[1445,2363,1.9],[912,1876,1.8],[746,2107,1.8],[2824,1497,1.8],[2531,1421,1.8],[1694,327,1.8],[2553,1496,1.8],[1004,1605,1.8],[610,2304,1.8],[1430,488,1.8],[1631,402,1.8],[837,2588,1.8],[1610,641,1.8],[1515,2128,1.8],[1638,430,1.8],[1570,1414,1.8],[1511,1373,1.8],[1420,2565,1.8],[1671,529,1.7],[1354,146,1.7],[1135,1403,1.7],[1036,1571,1.7],[568,2389,1.7],[1715,497,1.7],[792,2035,1.7],[1443,447,1.7],[554,2462,1.7],[1494,1357,1.7],[943,1810,1.7],[1975,2566,1.7],[1934,2470,1.7],[1521,2207,1.7],[1203,140,1.7],[613,2484,1.7],[2499,1600,1.6],[1541,484,1.6],[2431,1305,1.6],[2179,2454,1.6],[2053,2585,1.6],[570,2477,1.6],[2206,2648,1.6],[980,1739,1.6],[1633,517,1.6],[743,2130,1.6],[546,2431,1.6],[1956,2576,1.6],[1718,469,1.6],[971,2577,1.6],[906,2576,1.6],[775,2079,1.6],[2134,2606,1.6],[1097,1496,1.6],[2114,2422,1.6],[1022,2563,1.6],[1299,2584,1.6],[2466,1393,1.5],[2980,1411,1.5],[2650,1804,1.5],[1586,1569,1.5],[1368,232,1.5],[1197,1326,1.5],[2543,1257,1.5],[2465,1350,1.5],[2263,659,1.5],[1390,289,1.5],[1192,283,1.5],[1398,2569,1.5],[1070,1551,1.5],[2415,1546,1.5],[2426,1609,1.5],[2541,1326,1.5],[2212,2574,1.5],[1631,641,1.5],[1517,1414,1.5],[1352,355,1.5],[1255,1280,1.5],[1611,549,1.5],[1045,2580,1.5],[1622,445,1.4],[1621,1470,1.4],[1583,1431,1.4],[552,2411,1.4],[1064,2584,1.4],[1019,1650,1.4],[1734,199,1.4],[1163,2569,1.4],[758,2089,1.4]],"s":[[1931,362],[1921,375],[1933,375],[1943,371],[1956,370],[1922,382],[1931,384],[1945,387],[1959,384],[1942,394],[1957,394],[1967,396],[1980,397],[1905,405],[1945,405],[1957,409],[1968,407],[1983,409],[1907,418],[1919,422],[1956,419],[1965,419],[1979,417],[1993,418],[1922,431],[1933,435],[1965,430],[1978,430],[1994,429],[2002,434],[1931,441],[1991,447],[2007,447],[2016,444],[2026,441],[1994,457],[2002,454],[2016,457],[2028,457],[2003,466],[2018,471],[2030,465],[2043,470],[2017,480],[2029,482],[2040,483],[2052,479],[2017,489],[2028,490],[2039,492],[2054,495],[2061,495],[2039,506],[2049,507],[2065,503],[2074,505],[2043,518],[2055,518],[2064,516],[2079,519],[2087,515],[2061,529],[2078,525],[2090,530],[2101,529],[2114,530],[2061,538],[2077,538],[2091,540],[2097,537],[2109,543],[2086,553],[2098,551],[2111,554],[2126,553],[2133,551],[2087,566],[2103,567],[2115,565],[2127,563],[2139,567],[2115,573],[2122,579],[2136,577],[2148,576],[2113,589],[2123,585],[2134,586],[2148,589],[2162,587],[2171,589],[2134,598],[2147,598],[2159,600],[2175,597],[2187,598],[2194,599],[2135,613],[2145,609],[2160,613],[2169,611],[2187,614],[2193,609],[2207,609],[2159,622],[2175,626],[2182,623],[2194,623],[2211,623],[2220,627],[1683,635],[1689,638],[2163,636],[2170,637],[2184,636],[2193,633],[2209,639],[2219,637],[1679,651],[1689,648],[1705,649],[1714,648],[2184,647],[2195,648],[2207,646],[1655,662],[1670,657],[1682,661],[1690,659],[1703,659],[1716,661],[1731,659],[2181,660],[2197,661],[2208,662],[1644,669],[1654,670],[1665,671],[1683,669],[1694,675],[1706,671],[1714,671],[1731,674],[1740,674],[2196,675],[2208,674],[1667,682],[1678,685],[1693,685],[1707,687],[1715,686],[1729,687],[1738,683],[1752,684],[2199,683],[1670,693],[1679,694],[1705,696],[1719,695],[1725,696],[1741,698],[1749,698],[1695,706],[1701,705],[1731,709],[1743,706],[1751,705],[1764,707],[1730,723],[1737,717],[1752,720],[1765,722],[1773,719],[1741,730],[1749,731],[1766,729],[1775,729],[1485,742],[1515,746],[1527,745],[1766,743],[1774,742],[1533,754],[1763,753],[1779,753],[1476,767],[1489,771],[1500,767],[1473,779],[1486,782],[1499,777],[1510,780],[1525,782],[1490,791],[1498,792],[1509,790],[1526,789],[1536,794],[1467,806],[1479,805],[1463,818],[1475,813],[1486,819],[1498,818],[1513,815],[1522,814],[1537,815],[1443,828],[1450,829],[1465,829],[1479,825],[1488,829],[1498,831],[1513,825],[1525,831],[1536,829],[1550,830],[1557,829],[1571,829],[1455,842],[1467,843],[1477,839],[1486,839],[1501,840],[1514,840],[1563,841],[1574,843],[1586,839],[1595,843],[1426,850],[1437,851],[1455,849],[1462,852],[1475,854],[1485,855],[1502,851],[1511,852],[1558,853],[1581,853],[1594,853],[1610,852],[1431,866],[1443,861],[1455,861],[1467,867],[1474,867],[1488,866],[1511,862],[1581,861],[1598,865],[1609,861],[1620,867],[1630,867],[1430,875],[1437,876],[1452,874],[1466,873],[1479,874],[1490,876],[1611,879],[1620,873],[1629,879],[1646,878],[1658,879],[1417,886],[1429,887],[1439,886],[1454,891],[1463,891],[1476,891],[1489,888],[1621,885],[1632,891],[1641,891],[1653,889],[1419,899],[1430,902],[1438,903],[1454,903],[1466,900],[1475,900],[1642,903],[1654,900],[1667,902],[1680,902],[1693,903],[1406,911],[1419,915],[1427,910],[1442,911],[1450,910],[1461,910],[1647,913],[1656,914],[1671,913],[1683,909],[1690,914],[1702,915],[1713,914],[1404,927],[1413,922],[1430,923],[1441,924],[1450,924],[1667,922],[1680,923],[1692,923],[1703,921],[1717,924],[1392,939],[1407,935],[1418,933],[1425,936],[1441,939],[1453,933],[1695,934],[1704,935],[1718,937],[1727,933],[1383,946],[1392,947],[1407,948],[1414,948],[1428,951],[1437,946],[1702,950],[1716,951],[1727,948],[1741,947],[1389,961],[1407,960],[1414,959],[1425,957],[1437,958],[1716,960],[1728,963],[1740,958],[1749,961],[1762,961],[1368,975],[1381,971],[1395,975],[1406,969],[1413,975],[1750,972],[1766,970],[1776,973],[1370,982],[1383,981],[1392,984],[1404,981],[1413,983],[1752,982],[1765,985],[1778,984],[1788,987],[1803,981],[1367,997],[1378,995],[1391,998],[1402,998],[1419,998],[1777,998],[1785,994],[1798,998],[1810,996],[1359,1005],[1370,1006],[1381,1005],[1391,1009],[1406,1007],[1776,1006],[1787,1009],[1802,1005],[1813,1008],[1824,1006],[1836,1009],[1345,1020],[1358,1019],[1367,1023],[1377,1018],[1392,1019],[1800,1023],[1813,1019],[1826,1023],[1833,1020],[1357,1034],[1368,1035],[1378,1034],[1825,1033],[1334,1047],[1343,1044],[1358,1042],[1369,1045],[1380,1041],[1329,1059],[1343,1057],[1358,1054],[1335,1070],[1346,1068],[1358,1066],[1311,1079],[1321,1078],[1331,1079],[1345,1083],[1318,1093],[1332,1093],[1341,1092],[1310,1103],[1294,1113],[1309,1113],[1317,1114],[1296,1126],[1311,1127],[1319,1127],[1293,1142],[1307,1143],[1317,1142],[1282,1149],[1298,1154],[1307,1151],[1284,1164],[1297,1161],[1284,1174],[1295,1178],[1257,1188],[1270,1191],[1285,1191],[1293,1185],[1317,1189],[1261,1201],[1274,1201],[1281,1202],[1294,1199],[1308,1202],[1322,1203],[1330,1197],[1346,1199],[1263,1212],[1270,1213],[1283,1211],[1293,1214],[1307,1212],[1318,1213],[1332,1213],[1342,1210],[1358,1215],[1251,1227],[1258,1226],[1271,1221],[1281,1224],[1293,1221],[1305,1222],[1323,1224],[1329,1227],[1342,1222],[1355,1225],[1367,1222],[1251,1234],[1275,1235],[1284,1239],[1295,1239],[1309,1238],[1319,1237],[1331,1236],[1342,1234],[1355,1234],[1366,1235],[1377,1233],[1393,1233],[1407,1235],[1311,1251],[1318,1247],[1341,1251],[1358,1245],[1365,1247],[1377,1250],[1393,1251],[1404,1250],[1380,1257],[1393,1258],[1404,1261],[1416,1261],[1430,1258],[1439,1258],[1416,1275],[1430,1271],[1439,1271],[1453,1272],[1429,1282],[1439,1281],[1449,1282],[1462,1283],[1475,1284],[1491,1284],[1437,1295],[1453,1293],[1465,1294],[1475,1295],[1488,1297],[1437,1309],[1465,1306],[1477,1309],[1486,1308],[1500,1309],[1510,1309],[1503,1322],[1511,1322],[1526,1321],[1537,1322],[1522,1333],[1539,1332],[1557,1333],[1534,1343],[1548,1344],[1558,1347],[1562,1359],[1569,1355],[1581,1359],[1596,1359],[1682,1356],[1695,1359],[1713,1356],[1551,1366],[1559,1368],[1569,1371],[1582,1371],[1597,1371],[1670,1365],[1677,1365],[1693,1369],[1703,1371],[1716,1368],[1728,1371],[1575,1383],[1586,1381],[1599,1378],[1607,1377],[1623,1377],[1659,1379],[1666,1378],[1678,1381],[1693,1377],[1704,1378],[1716,1378],[1729,1380],[1742,1382],[1755,1380],[1582,1390],[1594,1393],[1607,1391],[1620,1392],[1629,1391],[1643,1389],[1653,1395],[1670,1394],[1682,1394],[1695,1394],[1702,1392],[1714,1394],[1725,1390],[1742,1393],[1750,1394],[1609,1403],[1620,1407],[1634,1402],[1644,1407],[1657,1404],[1669,1404],[1679,1402],[1689,1404],[1704,1405],[1715,1402],[1725,1407],[1737,1406],[1751,1407],[1761,1406],[1777,1406],[1609,1415],[1620,1413],[1633,1419],[1645,1418],[1657,1415],[1668,1417],[1680,1415],[1691,1419],[1705,1417],[1713,1417],[1729,1419],[1741,1417],[1751,1419],[1761,1414],[1775,1417],[1787,1418],[1800,1416],[1629,1431],[1643,1426],[1656,1430],[1670,1427],[1678,1430],[1690,1431],[1701,1429],[1716,1426],[1728,1431],[1739,1427],[1753,1430],[1767,1428],[1790,1427],[1803,1427],[1641,1438],[1657,1442],[1667,1443],[1677,1438],[1692,1439],[1701,1438],[1714,1438],[1731,1437],[1764,1438],[1657,1450],[1669,1453],[1682,1455],[1691,1455],[1706,1453],[1659,1463],[1671,1462],[1679,1462],[1694,1461],[1705,1461],[1671,1477],[1683,1476],[1666,1489],[1678,1486],[1659,1501],[1669,1502],[1681,1497],[1655,1511],[1671,1511],[1678,1513],[1670,1524],[1645,1535],[1653,1535],[1671,1539],[1678,1537],[1645,1546],[1654,1545],[1629,1559],[1655,1560],[1623,1570],[1630,1572],[1641,1574],[1657,1572],[1619,1585],[1635,1583],[1642,1581],[1657,1581],[1606,1594],[1617,1598],[1635,1599],[1610,1607],[1619,1607],[1633,1606],[1598,1617],[1611,1619],[1622,1618],[1633,1619],[1575,1635],[1582,1629],[1596,1632],[1609,1632],[1581,1643],[1595,1646],[1607,1643],[1575,1653],[1581,1657],[1598,1656],[1608,1659],[1563,1668],[1572,1671],[1584,1667],[1593,1669],[1572,1681],[1585,1678],[1596,1678],[1557,1689],[1575,1693],[1584,1691],[1551,1702],[1562,1705],[1573,1703],[1586,1704],[1548,1716],[1561,1717],[1538,1729],[1550,1731],[1560,1725],[1537,1739],[1547,1743],[1559,1738],[1521,1751],[1538,1752],[1550,1749],[1524,1766],[1534,1763],[1546,1766],[1525,1773],[1538,1775],[1498,1787],[1513,1791],[1525,1785],[1538,1785],[1498,1800],[1513,1799],[1525,1797],[1537,1801],[1498,1810],[1510,1815],[1521,1815],[1536,1810],[1488,1826],[1498,1823],[1515,1826],[1521,1827],[1533,1823],[1490,1833],[1501,1837],[1511,1833],[1523,1837],[1538,1833],[1547,1838],[1501,1847],[1511,1848],[1522,1849],[1537,1849],[1490,1858],[1502,1862],[1515,1863],[1524,1863],[1533,1857],[1551,1863],[1500,1870],[1515,1872],[1524,1874],[1533,1871],[1548,1873],[1560,1869],[1466,1884],[1479,1881],[1502,1881],[1512,1881],[1523,1885],[1534,1883],[1549,1886],[1558,1882],[1499,1894],[1513,1895],[1526,1895],[1536,1895],[1548,1899],[1559,1898],[1523,1908],[1537,1905],[1547,1910],[1561,1907],[1571,1905],[1583,1905],[1515,1920],[1527,1917],[1537,1921],[1547,1920],[1559,1917],[1572,1918],[1586,1920],[1596,1919],[1509,1930],[1527,1934],[1535,1931],[1551,1932],[1560,1933],[1574,1933],[1581,1934],[1598,1935],[1605,1933],[1524,1944],[1535,1944],[1545,1943],[1557,1944],[1571,1945],[1586,1942],[1598,1941],[1609,1943],[1622,1944],[1538,1953],[1546,1956],[1561,1956],[1574,1956],[1581,1955],[1594,1958],[1605,1958],[1620,1953],[1515,1971],[1527,1967],[1536,1970],[1547,1966],[1559,1969],[1571,1971],[1585,1966],[1593,1967],[1610,1971],[1533,1977],[1549,1977],[1563,1979],[1575,1977],[1587,1982],[1597,1981],[1608,1980],[1619,1979],[1631,1983],[1535,1991],[1547,1993],[1561,1993],[1572,1989],[1582,1993],[1595,1994],[1608,1991],[1619,1992],[1537,2004],[1550,2001],[1560,2003],[1573,2005],[1585,2007],[1593,2006],[1610,2003],[1618,2001],[1631,2006],[1560,2017],[1571,2014],[1581,2014],[1596,2013],[1607,2018],[1618,2019],[1631,2015],[1545,2030],[1561,2027],[1574,2026],[1586,2026],[1596,2025],[1611,2030],[1620,2031],[1629,2025],[1551,2042],[1560,2043],[1574,2040],[1582,2037],[1595,2043],[1607,2043],[1618,2041],[1631,2039],[1643,2043],[1558,2053],[1572,2050],[1587,2052],[1596,2053],[1608,2053],[1617,2051],[1634,2054],[1641,2055],[1562,2063],[1574,2065],[1585,2064],[1593,2067],[1607,2066],[1620,2061],[1630,2064],[1642,2067],[1562,2076],[1572,2073],[1583,2079],[1597,2079],[1611,2077],[1623,2075],[1630,2078],[1643,2073],[1563,2088],[1572,2085],[1583,2089],[1594,2087],[1611,2085],[1621,2089],[1630,2089],[1642,2087],[1571,2099],[1586,2102],[1597,2098],[1610,2101],[1622,2102],[1635,2100],[1643,2099],[1653,2098],[1575,2115],[1581,2112],[1597,2111],[1605,2111],[1618,2112],[1635,2110],[1642,2114],[1574,2124],[1584,2126],[1595,2121],[1610,2126],[1621,2127],[1635,2122],[2439,2127],[2449,2127],[1537,2137],[1550,2137],[1570,2136],[1586,2133],[1594,2138],[1609,2138],[1620,2133],[1633,2137],[1642,2138],[2427,2137],[2434,2134],[2447,2136],[1536,2146],[1546,2149],[1586,2149],[1593,2145],[1605,2148],[1622,2149],[1629,2150],[2427,2148],[2439,2150],[2445,2148],[1562,2159],[1571,2157],[1583,2158],[1598,2160],[1609,2162],[1618,2158],[1629,2157],[2412,2163],[2422,2157],[2435,2163],[1570,2170],[1586,2170],[1596,2172],[1610,2175],[2401,2173],[2415,2171],[2421,2172],[2436,2172],[1573,2181],[1584,2181],[1595,2182],[1610,2184],[2399,2183],[2410,2185],[1561,2198],[1571,2198],[1587,2195],[1595,2195],[2397,2195],[2412,2194],[1551,2209],[1562,2211],[1569,2209],[1585,2208],[1598,2209],[2376,2205],[2385,2209],[2402,2206],[1559,2220],[1572,2221],[1585,2218],[1597,2217],[2373,2220],[2389,2217],[2398,2220],[1561,2234],[1574,2229],[1585,2233],[2352,2231],[2362,2232],[2375,2234],[2389,2232],[1546,2247],[1561,2241],[1570,2241],[1581,2243],[2343,2245],[2354,2241],[2367,2245],[2379,2242],[2385,2241],[2398,2241],[1546,2255],[1559,2258],[1575,2258],[2349,2259],[2361,2254],[2374,2259],[1545,2268],[1557,2265],[1569,2268],[2328,2271],[2340,2269],[2351,2271],[2363,2266],[2379,2270],[1538,2278],[1551,2279],[1558,2283],[1570,2278],[2317,2283],[2325,2283],[2337,2281],[2354,2277],[2362,2280],[2375,2280],[1534,2293],[1548,2292],[1561,2293],[2317,2292],[2329,2289],[2340,2295],[2353,2290],[2367,2290],[1527,2304],[1537,2301],[1550,2307],[1559,2303],[2318,2305],[2330,2302],[2338,2302],[2351,2304],[2362,2301],[1525,2317],[1538,2316],[1548,2317],[1561,2314],[2302,2316],[2317,2316],[2326,2317],[2338,2318],[2354,2319],[2362,2317],[1522,2327],[1533,2329],[1549,2329],[1933,2327],[1942,2331],[1959,2326],[1968,2331],[1993,2325],[2005,2331],[2050,2329],[2293,2330],[2304,2328],[2315,2328],[2329,2328],[2342,2330],[1500,2342],[1513,2337],[1525,2339],[1537,2343],[1546,2337],[1946,2338],[1956,2343],[1971,2343],[1980,2342],[1993,2341],[2007,2343],[2017,2341],[2043,2339],[2049,2343],[2067,2343],[2079,2342],[2088,2341],[2097,2338],[2291,2339],[2303,2342],[2319,2341],[2330,2340],[2339,2340],[1499,2351],[1514,2349],[1523,2350],[1535,2349],[1550,2353],[1935,2349],[1941,2351],[1956,2352],[1970,2353],[1978,2352],[1989,2354],[2004,2352],[2014,2349],[2027,2352],[2038,2352],[2052,2352],[2065,2354],[2075,2349],[2089,2354],[2097,2354],[2127,2354],[2137,2349],[2148,2352],[2271,2354],[2293,2354],[2306,2353],[2316,2354],[2327,2352],[2340,2349],[1503,2365],[1511,2366],[1526,2365],[1538,2363],[1922,2362],[1929,2362],[1943,2367],[1955,2362],[1970,2363],[1979,2366],[1989,2363],[2002,2366],[2014,2364],[2037,2364],[2052,2367],[2063,2366],[2075,2367],[2086,2361],[2098,2367],[2115,2364],[2124,2364],[2136,2363],[2146,2367],[2162,2367],[2170,2361],[2181,2363],[2195,2361],[2210,2361],[2218,2361],[2242,2362],[2278,2363],[2295,2361],[2305,2363],[2313,2362],[1485,2377],[1499,2376],[1510,2377],[1524,2378],[1537,2373],[1919,2374],[1929,2377],[1947,2374],[1954,2374],[1982,2379],[1989,2377],[2051,2377],[2067,2374],[2074,2374],[2089,2375],[2102,2374],[2113,2378],[2127,2376],[2137,2378],[2151,2375],[2161,2374],[2175,2378],[2181,2376],[2195,2379],[2209,2376],[2220,2374],[2234,2374],[2241,2375],[2254,2376],[2268,2373],[2280,2377],[2294,2376],[2306,2375],[2314,2377],[2330,2373],[1489,2388],[1498,2389],[1514,2388],[1524,2387],[1535,2390],[1909,2390],[1919,2387],[1934,2385],[1942,2385],[2102,2388],[2110,2386],[2151,2385],[2161,2385],[2173,2391],[2181,2387],[2199,2388],[2211,2389],[2217,2385],[2235,2386],[2242,2387],[2256,2388],[2269,2390],[2277,2388],[2290,2386],[2301,2387],[2315,2386],[1490,2400],[1497,2401],[1509,2403],[1522,2400],[1897,2400],[1909,2401],[1919,2403],[1929,2397],[2149,2402],[2157,2399],[2193,2403],[2206,2400],[2222,2399],[2231,2399],[2242,2399],[2253,2397],[2266,2398],[2280,2398],[2295,2398],[2303,2399],[1478,2413],[1486,2413],[1499,2410],[1515,2410],[1527,2414],[1883,2411],[1894,2409],[1911,2413],[2217,2410],[2235,2415],[2258,2412],[2270,2409],[2303,2412],[1486,2422],[1498,2424],[1514,2421],[1869,2427],[1885,2423],[1895,2424],[1907,2425],[1491,2434],[1502,2438],[1509,2435],[1875,2435],[1881,2435],[1897,2437],[1475,2445],[1487,2447],[1501,2451],[1510,2448],[1874,2451],[1887,2445],[1896,2449],[1479,2460],[1489,2461],[1500,2462],[1513,2458],[1845,2460],[1858,2458],[1873,2463],[1478,2473],[1486,2473],[1503,2475],[1839,2475],[1851,2472],[1860,2469],[1875,2473],[1473,2483],[1489,2487],[1502,2483],[1510,2482],[1839,2481],[1851,2485],[1863,2484],[1869,2485],[1476,2497],[1485,2496],[1502,2499],[1515,2493],[1824,2498],[1836,2495],[1851,2494],[1860,2493],[1476,2506],[1487,2506],[1503,2509],[1827,2509],[1833,2506],[1849,2507],[1476,2522],[1487,2522],[1502,2522],[1509,2518],[1825,2523],[1836,2518],[1849,2518],[1834,2530],[1846,2530]],"f":[[1834,1530,1],[1638,1758,0],[1956,1440,1],[1758,1548,1],[1866,1462,1],[1628,1844,0],[1710,1652,0],[1934,1816,0],[1922,1738,0],[1704,1876,0],[1776,1684,0],[1776,1902,0],[1636,1700,0],[1856,1852,0],[1782,1484,1],[1904,1518,1],[1856,1714,0],[1778,1828,0],[1704,1940,0],[1778,1610,0],[1912,1662,0],[1854,1782,0],[1706,1794,0],[1776,1752,0],[1708,1728,0],[2000,1610,0],[2006,1684,0],[1908,1584,0],[1840,1634,0]]};
+VEG.t=VEG.t.concat(LANDVEG.t);
+const veg=new THREE.Group();scene.add(veg);
+const crownG=new THREE.IcosahedronGeometry(1,1),trunkG=new THREE.CylinderGeometry(.18,.28,1,7);trunkG.translate(0,.5,0);
+const shrubG=new THREE.IcosahedronGeometry(1,1);
+const crownM=new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),trunkM=new THREE.MeshStandardMaterial({color:0x4a3a2c,roughness:1}),shrubM=new THREE.MeshStandardMaterial({roughness:1,flatShading:true});
+const EC=[0x7d6a3c,0x8c6d3a,0x6f5f36],isEik=(px,py,r)=>r>=3.7&&(px-2475)**2+(py-1454)**2<260**2;
+const TC=[0x4d6a43,0x5a7748,0x45603d,0x667d45,0x7a7340],SC=[0x6f9a4a,0x7fae55,0x5f8a40];
+let vegMeshes=[];
+function placeVeg(){
+  vegMeshes.forEach(m=>{veg.remove(m);const i=gebPicks.indexOf(m);if(i>=0)gebPicks.splice(i,1)});vegMeshes=[];
+  const s=FOTO.pxm,O=new THREE.Object3D(),c=new THREE.Color();
+  const nC=VEG.t.length*2,crowns=new THREE.InstancedMesh(crownG,crownM,nC),trunks=new THREE.InstancedMesh(trunkG,trunkM,VEG.t.length);
+  VEG.t.forEach(([px,py,r0],i)=>{const eik=isEik(px,py,r0),r=eik?Math.max(r0,5.5):r0,x=(px-FOTO.cx)/s,z=(py-FOTO.cy)/s,h=eik?23:Math.min(18,Math.max(6,r*2.6)),rnd=((px*7+py*13)%100)/100;
+    const tc=eik?EC:TC;
+    O.position.set(x,0,z);O.rotation.set(0,rnd*6,0);O.scale.set(eik?2.2:1,h*(eik?.62:.5),eik?2.2:1);O.updateMatrix();trunks.setMatrixAt(i,O.matrix);
+    O.position.set(x,h-r*.95,z);O.scale.set(r,r*(eik?.95:.85),r);O.updateMatrix();crowns.setMatrixAt(2*i,O.matrix);crowns.setColorAt(2*i,c.setHex(tc[i%tc.length]));
+    O.position.set(x+r*.35*(rnd-.5),h-r*(eik?1.75:1.45),z+r*.3*(.5-rnd));O.scale.set(r*.8,r*.6,r*.8);O.updateMatrix();crowns.setMatrixAt(2*i+1,O.matrix);crowns.setColorAt(2*i+1,c.setHex(tc[(i+2)%tc.length]))});
+  const shrubs=new THREE.InstancedMesh(shrubG,shrubM,VEG.s.length);
+  VEG.s.forEach(([px,py],i)=>{const rnd=((px*31+py*17)%100)/100;O.position.set((px-FOTO.cx)/s,.72,(py-FOTO.cy)/s);O.rotation.set(0,rnd*6,0);O.scale.set(.95+.2*rnd,.78,.95+.2*(1-rnd));O.updateMatrix();
+    shrubs.setMatrixAt(i,O.matrix);shrubs.setColorAt(i,c.setHex(SC[i%SC.length]))});
+  // boomgaard: oude (groot) en jonge (± 2,5 m) fruitbomen
+  const FC=[0x5f7d3e,0x6f8c45,0x55703a],fc=new THREE.InstancedMesh(crownG,crownM,VEG.f.length*2),ft=new THREE.InstancedMesh(trunkG,trunkM,VEG.f.length);
+  VEG.f.forEach(([px,py,oud],i)=>{const x=(px-FOTO.cx)/s,z=(py-FOTO.cy)/s,rnd=((px*7+py*3)%100)/100;
+    const h=oud?7.5:2.5,r=oud?3.4:.75,st=oud?1.8:1.1;
+    O.rotation.set(0,rnd*6,0);O.position.set(x,0,z);O.scale.set(oud?1.5:.5,st,oud?1.5:.5);O.updateMatrix();ft.setMatrixAt(i,O.matrix);
+    O.position.set(x,h-r*.9,z);O.scale.set(r,r*.8,r);O.updateMatrix();fc.setMatrixAt(2*i,O.matrix);fc.setColorAt(2*i,c.setHex(FC[i%3]));
+    O.position.set(x+r*.3*(rnd-.5),h-r*1.3,z);O.scale.set(r*.85,r*.6,r*.85);O.updateMatrix();fc.setMatrixAt(2*i+1,O.matrix);fc.setColorAt(2*i+1,c.setHex(FC[(i+1)%3]))});
+  fc.userData.split=true;
+  // nieuwe aanplant in de groene vlakken van het landschapsplan (± 2,5 m)
+  const ac=new THREE.InstancedMesh(crownG,crownM,LANDVEG.j.length),at=new THREE.InstancedMesh(trunkG,trunkM,LANDVEG.j.length);
+  LANDVEG.j.forEach(([px,py],i)=>{const x=(px-FOTO.cx)/s,z=(py-FOTO.cy)/s;O.rotation.set(0,i,0);O.position.set(x,0,z);O.scale.set(.45,1.1,.45);O.updateMatrix();at.setMatrixAt(i,O.matrix);
+    O.position.set(x,1.85,z);O.scale.set(.7,.6,.7);O.updateMatrix();ac.setMatrixAt(i,O.matrix);ac.setColorAt(i,c.setHex(FC[i%3]))});
+  [[crowns,'boom'],[trunks,'boom'],[shrubs,'struik'],[fc,'fruitboom'],[ft,'fruitboom'],[ac,'aanplant'],[at,'aanplant']].forEach(([m,t])=>{m.castShadow=true;m.receiveShadow=true;m.userData={type:t};if(m.instanceColor)m.instanceColor.needsUpdate=true;veg.add(m);vegMeshes.push(m);gebPicks.push(m)});
+  fc.userData.kind='c';ft.userData.kind='t';crowns.userData.kind='c';trunks.userData.kind='t';
+}
+
+/* ---------- waterbassin (gemeten in pixels op de luchtfoto) ---------- */
+const BAS={px:1576.4,py:1112.5,dx:254.9,dy:177.8,sx:312,sz:310.8,band:39,H:1.0,diep:3,peil:-.5,hek:2};
+const bas=new THREE.Group();geb.add(bas);
+const linerM=new THREE.MeshStandardMaterial({color:0x3b3e41,roughness:.35,metalness:.1,side:THREE.DoubleSide});
+const waterM=new THREE.MeshStandardMaterial({color:0x56646b,roughness:.08,metalness:.25});
+const maskM=new THREE.MeshBasicMaterial({colorWrite:false});
+const gaas=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.strokeStyle='#4a5550';x.lineWidth=2.5;x.strokeRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
+function ringGeo(hx,hz,prof){const pos=[],idx=[];prof.forEach(([d,y])=>{const a=hx-d,b=hz-d;[[-a,-b],[a,-b],[a,b],[-a,b]].forEach(([x,z])=>pos.push(x,y,z))});
+  for(let i=0;i<prof.length-1;i++)for(let k=0;k<4;k++){const p=i*4+k,q=i*4+(k+1)%4;idx.push(p,p+4,q,q,p+4,q+4)}
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g=g.toNonIndexed();g.computeVertexNormals();return g}
+function placeBassin(){
+  bas.children.slice().forEach(o=>{bas.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();const i=gebPicks.indexOf(c);if(i>=0)gebPicks.splice(i,1)})});
+  const s=FOTO.pxm,hx=BAS.sx/s/2,hz=BAS.sz/s/2,bd=BAS.band/s,H=BAS.H,D=BAS.diep,slope=1;
+  const add=(m,t,ro)=>{m.userData={type:t};if(t){gebPicks.push(m)}if(ro!==undefined)m.renderOrder=ro;m.receiveShadow=true;m.castShadow=t!=='bassin';bas.add(m);return m};
+  // wal boven maaiveld
+  add(new THREE.Mesh(ringGeo(hx,hz,[[0,0],[bd*.35,H],[bd*.6,H],[bd,0]]),linerM),'wal');
+  // put onder maaiveld: eerst tekenen, daarna een onzichtbaar 'gat' dat de grond weghoudt
+  const pit=[[bd,0],[bd+D*slope,-D]];
+  add(new THREE.Mesh(ringGeo(hx,hz,pit),linerM),'bassin',-3);
+  const bx=hx-bd-D*slope,bz=hz-bd-D*slope;
+  const bot=add(new THREE.Mesh(new THREE.PlaneGeometry(2*bx,2*bz),linerM),'bassin',-3);bot.rotation.x=-Math.PI/2;bot.position.y=-D+.01;
+  const f=-BAS.peil/D,wx=hx-bd-(-BAS.peil)*slope,wz=hz-bd-(-BAS.peil)*slope;
+  const wat=add(new THREE.Mesh(new THREE.PlaneGeometry(2*wx,2*wz),waterM),'bassin',-3);wat.rotation.x=-Math.PI/2;wat.position.y=BAS.peil;
+  const mask=new THREE.Mesh(new THREE.PlaneGeometry(2*(hx-bd),2*(hz-bd)),maskM);mask.rotation.x=-Math.PI/2;mask.position.y=.02;mask.renderOrder=-2;bas.add(mask);
+  // hek 1 m buiten de voet van de wal
+  const ex=hx+1,ez=hz+1,hh=BAS.hek,postM=new THREE.MeshStandardMaterial({color:0x3f4a44,roughness:.6});
+  [[0,-ez,2*ex,0],[ex,0,2*ez,Math.PI/2],[0,ez,2*ex,Math.PI],[-ex,0,2*ez,-Math.PI/2]].forEach(([x,z,len,r])=>{
+    const t=gaas.clone();t.needsUpdate=true;t.repeat.set(len/.25,hh/.25);
+    const m=add(new THREE.Mesh(new THREE.PlaneGeometry(len,hh),new THREE.MeshStandardMaterial({map:t,alphaMap:null,transparent:false,alphaTest:.5,side:THREE.DoubleSide,color:0xffffff})),'hek');
+    m.material.map.format=THREE.RGBAFormat;m.position.set(x,hh/2,z);m.rotation.y=r;m.castShadow=false;
+    const rail=add(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,len,6),postM),'hek');rail.rotation.set(0,r,Math.PI/2);rail.position.set(x,hh,z);
+    const n=Math.max(1,Math.round(len/3));for(let i=0;i<=n;i++){const u=-len/2+i*len/n;const pp=add(new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,hh+.1,6),postM),'hek');
+      pp.position.set(x+Math.cos(r)*u,(hh+.1)/2,z-Math.sin(r)*u)}});
+  bas.position.set((BAS.px-FOTO.cx)/s,0,(BAS.py-FOTO.cy)/s);bas.rotation.y=Math.atan2(BAS.dx,BAS.dy);
+  gebLabels.push([new THREE.Vector3(bas.position.x,BAS.hek+3,bas.position.z),'Waterbassin']);
+}
+function placeGeb(){const s=FOTO.pxm;gebLabels=[];geb.children.forEach(grp=>{const g=grp.userData.g;if(!g)return;
+  grp.position.set((g.px-FOTO.cx)/s,0,(g.py-FOTO.cy)/s);grp.rotation.y=Math.atan2(g.dx,g.dy)+(g.rot||0);
+  gebLabels.push([new THREE.Vector3(grp.position.x,g.ridge+2,grp.position.z),TYPES[g.t].n])});placeBassin();placeVeg();try{tekenExtra()}catch(e){}
+  if(typeof renderGebLabels==='function')renderGebLabels()}
+/* ---------- landschappelijk inpassingsplan als bredere ondergrond (uitgelijnd op bassin, schuur en boerderij) ---------- */
+const LAND={w:3054,h:1976,M:[3.50698443,-0.150220912,-1132.76765,0.150220912,3.50698443,-2242.91903]};
+const landM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+const land=new THREE.Mesh(new THREE.PlaneGeometry(1,1),landM);land.rotation.x=-Math.PI/2;land.receiveShadow=true;
+const landG=new THREE.Group();landG.add(land);env.add(landG);
+new THREE.TextureLoader().load('landschap.jpg',t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();landM.map=t;landM.needsUpdate=true},undefined,()=>landM.color.set(0x9fb08a));
+function placeLand(){const s=FOTO.pxm,[a,b,c,d,e,f]=LAND.M,k=Math.hypot(a,d),cx=a*LAND.w/2+b*LAND.h/2+c,cy=d*LAND.w/2+e*LAND.h/2+f;
+  land.scale.set(LAND.w*k/s,LAND.h*k/s,1);landG.position.set((cx-FOTO.cx)/s,-.25,(cy-FOTO.cy)/s);landG.rotation.y=-Math.atan2(d,a)}
+const _pf=placeFoto;placeFoto=function(){_pf();placeLand();placeGeb();placeSub()};
+placeFoto();
+/* ---------- materialen ---------- */
+const steel=new THREE.MeshStandardMaterial({color:0xc8cdd1,metalness:.35,roughness:.42});
+const hl=new THREE.MeshStandardMaterial({color:0x95c23d,emissive:0x3d5a08,roughness:.5});
+const foilM=new THREE.MeshStandardMaterial({color:0xeef6f8,transparent:true,opacity:.3,roughness:.15,side:THREE.DoubleSide,depthWrite:false});
+const foilHl=new THREE.MeshStandardMaterial({color:0x95c23d,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false});
+const gutM=new THREE.MeshStandardMaterial({color:0xaab1b6,metalness:.4,roughness:.4});
+
+/* ---------- model ---------- */
+const twin=new THREE.Group();scene.add(twin);
+let phases={},phases2={},stats={},picks=[],extras,cur;var sub2=null;
+const R=0.04; // buisstraal 6 cm diameter (weergave)
+function reg(m,type,len){m.userData={type,len};m.castShadow=true;m.receiveShadow=true;cur.ph[TYPES[type].f].add(m);picks.push(m);
+  if(len!==undefined&&cur.count){const s=stats[type]||(stats[type]={c:0,m:0});s.c++;s.m+=len}}
+function cyl(a,b,r,type,mat=steel){const d=new THREE.Vector3().subVectors(b,a),len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8,1),mat);m.position.copy(a).add(b).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());reg(m,type,len);return m}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const half=()=>P.w/2,rise=()=>Math.max(.2,P.ridge-P.h);
+const ay=s=>P.h+rise()*Math.pow(Math.max(0,1-Math.pow(Math.abs(s),EXP)),1/EXP);
+function archPts(cx,z,n=48){const a=half(),pts=[];for(let i=0;i<=n;i++){const t=Math.PI*i/n,c=Math.cos(t),s=Math.max(0,Math.sin(t));
+  pts.push(V(cx-a*Math.sign(c)*Math.pow(Math.abs(c),2/EXP),P.h+rise()*Math.pow(s,2/EXP),z))}return pts}
+const AP=(cx,s,z)=>V(cx+s*half(),ay(s),z);
+
+function kasGeo(single){
+  const a=half(),L=P.L,n=Math.max(1,Math.round(L/P.bay)),zs=[];for(let i=0;i<=n;i++)zs.push(-L/2+i*L/n);
+  const cxs=single?[0]:[-a,a],xo=single?a:P.w,ty=P.h+rise()*.22,ts=Math.pow(1-Math.pow(.22,EXP),1/EXP);
+  zs.forEach((z,i)=>{
+    cyl(V(-xo,0,z),V(-xo,P.h,z),R,'staander');cyl(V(xo,0,z),V(xo,P.h,z),R,'staander');
+    if(!single)cyl(V(0,0,z),V(0,P.h,z),R*1.6,'gootpaal');
+    cxs.forEach(cx=>{
+      const pts=archPts(cx,z),curve=new THREE.CatmullRomCurve3(pts);let len=0;for(let j=1;j<pts.length;j++)len+=pts[j].distanceTo(pts[j-1]);
+      reg(new THREE.Mesh(new THREE.TubeGeometry(curve,64,R,6,false),steel),'boog',len);
+      cyl(V(cx-ts*a,ty,z),V(cx+ts*a,ty,z),R*.8,'trekstang');
+      [-1,1].forEach(sg=>{const tp=V(cx+sg*.45*a,ty,z);cyl(AP(cx,0,z),tp,R*.7,'schoor');cyl(tp,AP(cx,sg*.8,z),R*.7,'schoor')});
+      if(i===0||i===n){const zz=z;[-.75,-.32,.32,.75].forEach(s=>cyl(V(cx+s*a,0,zz),V(cx+s*a,ay(s),zz),R*.8,s*s<.2?'deur':'gevel'));
+        cyl(V(cx-.32*a,2.3,zz),V(cx+.32*a,2.3,zz),R*.8,'deur')}
+    });
+  });
+  // langsrichting
+  cxs.forEach(cx=>{cyl(AP(cx,0,-L/2),AP(cx,0,L/2),R,'nokligger');[-.62,.62].forEach(s=>cyl(AP(cx,s,-L/2),AP(cx,s,L/2),R,'langsligger'))});
+  [-xo,xo].forEach(x=>cyl(V(x,P.h,-L/2),V(x,P.h,L/2),R,'langsligger'));
+  if(!single){const g=new THREE.Mesh(new THREE.BoxGeometry(.32,.16,L+.2),gutM);g.position.set(0,P.h+.08,0);reg(g,'goot',L)}
+  // windverbanden in eindvakken
+  (n<2?[[zs[0],zs[1]]]:[[zs[0],zs[1]],[zs[n-1],zs[n]]]).forEach(([z0,z1])=>{
+    cxs.forEach(cx=>[-1,1].forEach(sg=>{cyl(AP(cx,sg*.62,z0),AP(cx,0,z1),R*.7,'windverband');cyl(AP(cx,0,z0),AP(cx,sg*.62,z1),R*.7,'windverband')}));
+    [-xo,xo].forEach(x=>{cyl(V(x,0,z0),V(x,P.h,z1),R*.7,'windverband');cyl(V(x,P.h,z0),V(x,0,z1),R*.7,'windverband')})});
+  // folie
+  let arc=0,area=0;
+  cxs.forEach(cx=>{
+    const pts=archPts(cx,0),pos=[],idx=[];
+    pts.forEach(q=>pos.push(q.x,q.y,-L/2,q.x,q.y,L/2));
+    for(let j=0;j<pts.length-1;j++){const k=j*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+    const roof=new THREE.Mesh(g,foilM);reg(roof,'folie');roof.castShadow=false;
+    for(let j=1;j<pts.length;j++)arc+=pts[j].distanceTo(pts[j-1]);
+    const sh=new THREE.Shape();sh.moveTo(cx-a,0);pts.forEach(q=>sh.lineTo(q.x,q.y));sh.lineTo(cx+a,0);sh.lineTo(cx-a,0);
+    let A=0;const sp=sh.getPoints();for(let j=0;j<sp.length;j++){const p=sp[j],q=sp[(j+1)%sp.length];A+=p.x*q.y-q.x*p.y}area+=Math.abs(A)/2;
+    [-L/2,L/2].forEach(z=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),foilM);m.position.z=z;reg(m,'folie');m.castShadow=false});
+  });
+  [-xo,xo].forEach(x=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(L,P.h),foilM);m.rotation.y=Math.PI/2;m.position.set(x,P.h/2,0);reg(m,'folie');m.castShadow=false});
+  return {arc,area,n,foil:arc*L+2*P.h*L+2*area};
+}
+const VRIJ={px:1908.5,py:764.5,aan:false};
+function placeSub(){if(!sub2)return;const s=FOTO.pxm,wx=(VRIJ.px-FOTO.cx)/s,wz=(VRIJ.py-FOTO.cy)/s,t=twin.rotation.y;sub2.position.set(wx*Math.cos(t)-wz*Math.sin(t),0,wx*Math.sin(t)+wz*Math.cos(t))}
+function build(){
+  twin.children.slice().forEach(o=>{twin.remove(o);o.traverse(c=>c.geometry&&c.geometry.dispose())});
+  phases={};stats={};picks=[];select(null);
+  for(let k=0;k<=5;k++){phases[k]=new THREE.Group();twin.add(phases[k])}
+  cur={ph:phases,count:true};extras=kasGeo(false);
+  // vrijstaande tunnelkas: wel gepland, nog niet gebouwd -> zet VRIJ.aan op true om hem te tonen
+  if(VRIJ.aan){sub2=new THREE.Group();twin.add(sub2);phases2={};for(let k=1;k<=5;k++){phases2[k]=new THREE.Group();sub2.add(phases2[k])}
+  cur={ph:phases2,count:false};kasGeo(true);cur={ph:phases,count:true};}else{sub2=null;phases2={}}
+  const a=half(),L=P.L,xo=P.w;
+  // mens
+  {const g=new THREE.Group(),mm=new THREE.MeshStandardMaterial({color:0x2f5fa8,roughness:.8});
+   const b=new THREE.Mesh(new THREE.CylinderGeometry(.2,.17,1.55,10),mm);b.position.y=.78;const hd=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),new THREE.MeshStandardMaterial({color:0xe2b38f}));hd.position.y=1.67;
+   [b,hd].forEach(o=>{o.castShadow=true;o.userData={type:'mens'};picks.push(o)});g.add(b,hd);g.position.set(-a+1.5,0,L/2-6);g.name='mens';phases[0].add(g)}
+  // maatlijnen
+  const lm=new THREE.LineBasicMaterial({color:0x650500});const ln=(p,q)=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p,q]),lm);l.name='maat';phases[0].add(l)};
+  const zf=L/2+2.2;ln(V(-xo,.05,zf),V(0,.05,zf));ln(V(0,.05,zf),V(xo,.05,zf));ln(V(xo+2.2,.05,-L/2),V(xo+2.2,.05,L/2));
+  [-xo,0,xo].forEach(x=>ln(V(x,.05,zf-.5),V(x,.05,zf+.5)));
+  twin.rotation.y=FOTO.hoek+FOTO.corr*Math.PI/180;placeSub();twin.updateMatrixWorld(true);
+  labels=[[V(-a,.1,zf),fmt(P.w,2)+' m'],[V(a,.1,zf),fmt(P.w,2)+' m'],[V(xo+2.2,.1,0),fmt(P.L,0)+' m'],[V(-a,P.ridge+.45,L/2),'nok '+fmt(P.ridge)+' m'],[V(0,P.h+.5,L/2),'goot '+fmt(P.h)+' m']];
+  renderLabels();applyVis();renderNumbers();
+}
+
+/* ---------- labels ---------- */
+let labels=[],lblEls=[];
+function renderLabels(){lblEls.forEach(e=>e.remove());lblEls=labels.map(([,t])=>{const d=document.createElement('div');d.className='lbl';d.textContent=t;stage.appendChild(d);return d})}
+function renderGebLabels(){gebEls.forEach(e=>e.remove());gebEls=gebLabels.map(([,t])=>{const d=document.createElement('div');d.className='lbl';d.style.background='rgba(255,255,255,.92)';d.style.color='#650500';d.textContent=t;stage.appendChild(d);return d})}
+function renderIntLabels(){intEls.forEach(e=>e.remove());intEls=intLabels.map(([,t])=>{const d=document.createElement('div');d.className='lbl';d.style.background='rgba(255,255,255,.94)';d.style.color='#650500';d.style.fontWeight='600';d.textContent=t;stage.appendChild(d);return d})}
+function placeBoomLabels(){if(!boomEls.length)boomEls=OUDEBOMEN.map(b=>{const d=document.createElement('div');d.className='lbl';d.style.borderRadius='50%';d.style.minWidth='24px';d.style.textAlign='center';d.textContent=b.nr;stage.appendChild(d);return d});
+  const W=stage.clientWidth,H=stage.clientHeight,s=FOTO.pxm,on=tVeg.checked&&tLbl.checked;
+  OUDEBOMEN.forEach((b,i)=>{const p=new THREE.Vector3((b.px-FOTO.cx)/s,7.7,(b.py-FOTO.cy)/s),e=boomEls[i];const dd=camera.position.distanceTo(p);const v=p.project(camera);
+    const vis=on&&dd<70&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;e.style.display=vis?'block':'none';if(vis){e.style.left=((v.x+1)/2*W)+'px';e.style.top=((1-v.y)/2*H)+'px'}
+  });
+  if(activeBoom){const b=activeBoom,v=new THREE.Vector3((b.px-FOTO.cx)/s,b.y||7.7,(b.py-FOTO.cy)/s).project(camera),kv=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1;
+    kaart.style.display=kv?'block':'none';if(kv){kaart.style.left=Math.min(W-125,Math.max(125,(v.x+1)/2*W))+'px';kaart.style.top=((1-v.y)/2*H-10)+'px'}}}
+function placeLabels(){placeBoomLabels();if(intEls.length!==intLabels.length)renderIntLabels();{const W=stage.clientWidth,H=stage.clientHeight,on=tLbl.checked&&tInt.checked&&tGeb.checked&&barnGrp&&camera.position.distanceTo(controls.target)<90;
+  intLabels.forEach(([p],i)=>{const v=on?p.clone().applyMatrix4(barnGrp.matrixWorld).project(camera):null,e=intEls[i];const vis=on&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;e.style.display=vis?'block':'none';if(vis){e.style.left=((v.x+1)/2*W)+'px';e.style.top=((1-v.y)/2*H)+'px'}})}
+  {const W=stage.clientWidth,H=stage.clientHeight,dd=camera.position.distanceTo(controls.target),on=tLbl.checked&&tGeb.checked&&dd>45;
+  gebLabels.forEach(([p],i)=>{const v=p.clone().project(camera),e=gebEls[i];const vis=on&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;e.style.display=vis?'block':'none';if(vis){e.style.left=((v.x+1)/2*W)+'px';e.style.top=((1-v.y)/2*H)+'px'}})}
+const on=tMaten.checked&&camera.position.distanceTo(twin.position)<75,W=stage.clientWidth,H=stage.clientHeight;
+  labels.forEach(([p],i)=>{const v=p.clone().applyMatrix4(twin.matrixWorld).project(camera),e=lblEls[i];const vis=on&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;
+    e.style.display=vis?'block':'none';if(vis){e.style.left=((v.x+1)/2*W)+'px';e.style.top=((1-v.y)/2*H)+'px'}})}
+
+/* ---------- zichtbaarheid & cijfers ---------- */
+const phase=document.getElementById('phase'),tMaten=document.getElementById('tMaten'),tMens=document.getElementById('tMens'),tOmg=document.getElementById('tOmg'),tLbl=document.getElementById('tLbl'),tVeg=document.getElementById('tVeg'),tGeb=document.getElementById('tGeb'),tInt=document.getElementById('tInt');
+function applyVis(){const f=+phase.value;for(let k=1;k<=5;k++){phases[k].visible=k<=f;if(phases2[k])phases2[k].visible=k<=f}
+  phases[0].children.forEach(o=>o.visible=o.name==='mens'?tMens.checked:tMaten.checked);env.visible=tOmg.checked;geb.visible=tGeb.checked;if(barnRoof)barnRoof.visible=!tInt.checked;veg.visible=tVeg.checked;
+  document.getElementById('phName').textContent=f+'. '+PH[f][0];document.getElementById('phText').textContent=PH[f][1];
+  document.getElementById('phNow').style.display=f===4?'inline-block':'none'}
+function renderNumbers(){
+  const ground=2*P.w*P.L,vol=extras.area*P.L,steelM=Object.keys(stats).reduce((s,k)=>s+(k==='goot'?0:stats[k].m),0);
+  const k=[[fmt(ground,0)+' m²','teeltoppervlak'],[fmt(vol,0)+' m³','luchtvolume'],[fmt(extras.foil,0)+' m²','folie (dak, zij- en kopgevels)'],[(extras.n+1)+' frames','boog om de '+fmt(P.L/extras.n,2)+' m'],[fmt(extras.arc/2,1)+' m','lengte één boog'],[fmt(steelM,0)+' m','buis in totaal']];
+  document.getElementById('kpi').innerHTML=k.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+  document.getElementById('bom').innerHTML=Object.keys(TYPES).filter(t=>stats[t]).map(t=>`<tr class="clk" data-t="${t}"><td>${TYPES[t].n}</td><td class="n">${stats[t].c}</td><td class="n">${t==='goot'?'–':fmt(stats[t].m,0)+' m'}</td></tr>`).join('');
+}
+
+/* ---------- selecteren ---------- */
+let sel=null;
+function select(type){if(kaart){activeBoom=null;kaart.style.display='none'}
+  [...picks,...gebPicks].forEach(m=>{if(m.userData.orig){m.material=m.userData.orig;delete m.userData.orig}});sel=type;
+  const box=document.getElementById('info');
+  if(!type){box.innerHTML='<h2>Onderdeel</h2><p>Klik op een gebouw, boom, kas of het bassin – of kies hierboven een plek.</p>';return}
+  [...picks,...gebPicks].forEach(m=>{if(m.userData.type===type&&type!=='mens'){m.userData.orig=m.material;m.material=type==='folie'?foilHl:hl}});
+  const T=TYPES[type],s=stats[type];let meta='Fase '+T.f+' · '+PH[T.f]?.[0];
+  if(type==='folie')meta='Fase 5 · '+fmt(extras.foil,0)+' m² folie';else if(type==='goot')meta='Fase 3 · '+fmt(P.L,0)+' m goot';
+  else if(s)meta+=' · '+s.c+' stuks · '+fmt(s.m,0)+' m buis';
+  if(type==='mens')meta='Schaalfiguur';if(T.meta)meta=T.meta+' · gemeten op de luchtfoto, hoogte geschat';
+  box.innerHTML='<h2>Onderdeel</h2><h3></h3><div class="meta"></div><p></p>';
+  box.querySelector('h3').textContent=T.n;box.querySelector('.meta').textContent=meta;box.querySelector('p').textContent=T.d;
+  if(T.f&&T.f>+phase.value){phase.value=T.f;applyVis()}
+}
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+/* ---------- zelf bomen bijplaatsen (bewaard in deze browser; kopieerbaar) ---------- */
+const SOORTEN={eik:{n:'Eik',h:22,r:6,c:[0x7d6a3c,0x8c6d3a]},boom:{n:'Loofboom',h:12,r:3.5,c:[0x4d6a43,0x5a7748]},
+  fruit:{n:'Jonge fruitboom',h:2.5,r:.75,c:[0x6f8c45,0x5f7d3e]},struik:{n:'Struik',h:1.5,r:.95,c:[0x6f9a4a,0x7fae55]}};
+const VAST=[["eik",2457.2,1753.7],["eik",2490.3,1806.5],["eik",2514.0,1851.4],["eik",1871.3,2596.3],["eik",1948.7,2588.7],["eik",1913.1,2587.6],["eik",2162.6,2535.3],["eik",2141.7,2562.4],["eik",2121.9,2590.8],["eik",2109.8,2604.1],["eik",2051.8,2649.9],["boom",1992.1,2623.8],["boom",1968.7,2616.6],["boom",2014.4,2625.2],["boom",2116.8,2638.7],["boom",2180.5,2645.8],["boom",2180.6,2674.8],["boom",2151.4,2680.0],["boom",2138.9,2665.7],["boom",1884.6,2625.9],["boom",1837.4,2629.2],["boom",1798.4,2608.1],["boom",1820.0,2645.7],["boom",1883.5,2662.3],["boom",1935.9,2654.9],["boom",1972.7,2648.0],["boom",1976.5,2677.4],["boom",1985.4,2679.0],["boom",2165.3,2709.7],["boom",2139.0,2729.5],["boom",2098.9,2690.5],["boom",2074.1,2693.5],["boom",2069.1,2690.8],["boom",2014.7,2649.9],["struik",1842.2,2646.3],["struik",1872.5,2652.1],["struik",1901.0,2657.9],["struik",1908.2,2649.6],["struik",1902.9,2628.6],["struik",1943.1,2663.7],["struik",1943.1,2659.8],["struik",1947.2,2656.2],["struik",1957.9,2669.9],["struik",1978.1,2685.8],["struik",2010.8,2683.6],["struik",2002.4,2659.8],["struik",2009.4,2661.0],["struik",2052.0,2694.9],["struik",2061.1,2676.5],["struik",2028.1,2662.5],["struik",2031.9,2662.4],["struik",2096.2,2690.9],["struik",2116.9,2699.8],["struik",2118.3,2704.7],["struik",2140.8,2727.5],["struik",2146.0,2687.8],["struik",2173.5,2689.2],["struik",2177.9,2676.9],["struik",2171.6,2678.4],["struik",2179.6,2646.6],["struik",2192.7,2653.3],["struik",2174.1,2715.9],["struik",2149.0,2713.3],["struik",2129.2,2715.8],["struik",2103.1,2717.7],["struik",2032.9,2693.4],["struik",2022.1,2685.3],["struik",1641.4,549.1],["struik",1661.8,545.6],["struik",1676.0,518.7],["struik",1708.4,535.4],["struik",1718.8,505.6],["struik",1727.7,464.9],["struik",1727.0,461.8],["struik",1730.3,444.1],["struik",1742.1,419.8],["struik",1743.2,419.5],["struik",1755.5,396.8],["struik",1759.0,395.3],["struik",1786.2,360.3],["struik",1795.5,322.4],["struik",1793.4,308.1],["struik",1662.1,548.2],["struik",1653.8,567.5],["struik",1631.4,577.2],["struik",1591.0,586.0],["struik",1632.5,599.3],["struik",1664.6,608.5],["struik",1674.3,599.1],["struik",1633.0,624.9],["struik",1616.9,610.2],["struik",1659.2,571.6],["struik",1679.6,540.4],["struik",1632.3,531.9],["struik",1655.1,555.7],["struik",1723.8,454.8],["struik",1722.4,486.3],["struik",1711.3,496.3],["struik",1757.1,406.5],["struik",1773.3,374.1],["struik",1784.9,348.0],["struik",1799.8,304.5],["boom",2381.4,504.4]];  // vast opgenomen bomen (soort, px, py), aangewezen door Peter op 28 nov 2026
+let extra=[];try{extra=JSON.parse(localStorage.getItem('oaleesch-bomen')||'[]')}catch(e){extra=[]}
+extra=extra.filter(b=>!VAST.some(v=>v[0]===b.soort&&Math.abs(v[1]-b.px)<.2&&Math.abs(v[2]-b.py)<.2));
+const extraG=new THREE.Group();scene.add(extraG);let plaatsModus=false;
+const bewaar=()=>{try{localStorage.setItem('oaleesch-bomen',JSON.stringify(extra))}catch(e){}};bewaar();
+function tekenExtra(){
+  extraG.children.slice().forEach(o=>{extraG.remove(o);o.traverse(c=>{const i=gebPicks.indexOf(c);if(i>=0)gebPicks.splice(i,1)})});
+  const s=FOTO.pxm;[...VAST.map(v=>({soort:v[0],px:v[1],py:v[2],vast:true})),...extra].forEach((b,idx)=>{const S=SOORTEN[b.soort]||SOORTEN.boom,g=new THREE.Group(),x=(b.px-FOTO.cx)/s,z=(b.py-FOTO.cy)/s;
+    if(b.soort!=='struik'){const t=new THREE.Mesh(trunkG,trunkM);t.scale.set(b.soort==='eik'?2.2:b.soort==='fruit'?.5:1,S.h*(b.soort==='eik'?.62:.5),b.soort==='eik'?2.2:b.soort==='fruit'?.5:1);g.add(t)}
+    const c1=new THREE.Mesh(crownG,flatM(S.c[0]));c1.position.y=b.soort==='struik'?.72:S.h-S.r*.95;c1.scale.set(S.r,S.r*(b.soort==='struik'?.8:.9),S.r);g.add(c1);
+    if(b.soort!=='struik'){const c2=new THREE.Mesh(crownG,flatM(S.c[1]));c2.position.set(S.r*.2,S.h-S.r*1.5,-S.r*.15);c2.scale.set(S.r*.8,S.r*.6,S.r*.8);g.add(c2)}
+    g.position.set(x,0,z);g.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;c.userData={type:'extra',idx:b.vast?-1:extra.indexOf(b),b};gebPicks.push(c)}});extraG.add(g)});
+  document.getElementById('bLijst').innerHTML=extra.length?extra.map((b,i)=>`<li><span>${i+1}. ${(SOORTEN[b.soort]||SOORTEN.boom).n}</span><button data-del="${i}" aria-label="Verwijder boom ${i+1}">×</button></li>`).join(''):'<li class="leeg">Nog geen bomen bijgeplaatst.</li>';
+  document.getElementById('bAantal').textContent=extra.length}
+const bMode=document.getElementById('bMode');
+bMode.onclick=()=>{plaatsModus=!plaatsModus;bMode.setAttribute('aria-pressed',plaatsModus);bMode.textContent=plaatsModus?'Klaar met plaatsen':'Bomen plaatsen';
+  renderer.domElement.style.cursor=plaatsModus?'crosshair':'';document.getElementById('bHint').style.display=plaatsModus?'block':'none'};
+document.getElementById('bUndo').onclick=()=>{extra.pop();bewaar();tekenExtra()};
+document.getElementById('bLijst').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;extra.splice(+b.dataset.del,1);bewaar();tekenExtra()});
+document.getElementById('bKopie').onclick=()=>{const txt=extra.map((b,i)=>`${i+1}\t${b.soort}\t${b.px.toFixed(1)}\t${b.py.toFixed(1)}`).join('\n')||'(geen bomen)';
+  const out=document.getElementById('bTekst');out.value='nr\tsoort\tpx\tpy\n'+txt;out.style.display='block';out.select();
+  try{navigator.clipboard.writeText(out.value).then(()=>{document.getElementById('bKopie').textContent='Gekopieerd ✓';setTimeout(()=>document.getElementById('bKopie').textContent='Kopieer lijst',1800)}).catch(()=>{})}catch(e){}};
+function plaatsBoom(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const h=ray.intersectObjects([foto,land,base],false)[0];if(!h)return;const s=FOTO.pxm;
+  extra.push({soort:document.getElementById('bSoort').value,px:+(h.point.x*s+FOTO.cx).toFixed(1),py:+(h.point.z*s+FOTO.cy).toFixed(1)});bewaar();tekenExtra()}
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(plaatsModus){plaatsBoom(e);return}
+  const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
+  const hits=ray.intersectObjects(vis,false);const h=hits.find(x=>x.object.userData.type!=='folie')||hits[0];
+  if(h&&h.object.userData.type==='fruitboom'&&h.instanceId!=null){const i=h.object.userData.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,f=VEG.f[i];
+    if(f&&f[2]===1){const b=OUDEBOMEN.find(o=>o.px===f[0]&&o.py===f[1]);if(b){selectBoom(b);return}}}
+  if(h&&h.object.userData.type==='extra'){const b=h.object.userData.b,S=SOORTEN[b.soort]||SOORTEN.boom;selectBoom({kop:(b.vast?'':'Bijgeplaatst: ')+S.n,px:b.px,py:b.py,y:S.h+.8,soort:S.n,ras:'± '+fmt(S.h,1)+' m hoog',notitie:b.vast?'Bijgeplaatst op 28 november 2026.':'Zelf bijgeplaatst (nr. '+(h.object.userData.idx+1)+'), nog alleen in deze browser. Verwijderen kan in de lijst onder Bomen bijplaatsen.'});return}
+  if(h&&h.object.userData.type==='boom'&&h.instanceId!=null){const i=h.object.userData.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,t=VEG.t[i];
+    if(t&&isEik(t[0],t[1],t[2])){selectBoom({kop:'Grote eik',px:t[0],py:t[1],y:24,soort:'Eik',ras:'± 23 m hoog (geschat)',notitie:'Een van de grote eiken tussen de boerderij en de Twickelschuur.'});return}}
+  select(h?h.object.userData.type:null)});
+var activeBoom=null,kaart=document.getElementById('kaart');kaart.querySelector('button').onclick=()=>{activeBoom=null;kaart.style.display='none'};
+function selectBoom(b){select(null);activeBoom=b;kaart.querySelector('.k-nr').textContent=b.kop||('Oude fruitboom '+b.nr);kaart.querySelector('.k-soort').textContent=b.soort;
+  kaart.querySelector('.k-ras').textContent=b.ras;kaart.querySelector('.k-not').textContent=b.notitie||'';kaart.querySelector('.k-not').style.display=b.notitie?'block':'none';const box=document.getElementById('info');box.innerHTML='<h2>Onderdeel</h2><h3></h3><div class="meta"></div><p></p>';
+  box.querySelector('h3').textContent=b.kop?b.kop:b.nr+'. '+(b.soort||'Oude fruitboom')+(b.ras?' – '+b.ras:'');
+  box.querySelector('.meta').textContent=b.kop?b.ras:'Oude fruitboom '+b.nr+' · boomgaard';
+  box.querySelector('p').textContent=b.kop?b.notitie:(b.notitie?b.notitie+' ':'')+'Een van de zes oude, grote fruitbomen bovenin de boomgaard.'}
+document.getElementById('bom').addEventListener('click',e=>{const tr=e.target.closest('tr[data-t]');if(tr)select(tr.dataset.t)});
+
+/* ---------- bediening ---------- */
+phase.addEventListener('input',applyVis);
+document.getElementById('phPrev').onclick=()=>{phase.value=Math.max(1,+phase.value-1);applyVis()};
+document.getElementById('phNext').onclick=()=>{phase.value=Math.min(5,+phase.value+1);applyVis()};
+[tMaten,tMens,tOmg,tGeb,tVeg,tInt].forEach(t=>t.addEventListener('change',applyVis));
+const dimIds={dW:'w',dL:'L',dH:'h',dR:'ridge',dB:'bay'};let rb;
+Object.keys(dimIds).forEach(id=>document.getElementById(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(!(v>0))return;
+  P[dimIds[id]]=Math.min(+e.target.max,Math.max(+e.target.min,v));if(P.ridge<P.h+.3)P.ridge=P.h+.3;clearTimeout(rb);rb=setTimeout(build,250)}));
+let fly=null;
+const W2=v=>v.applyMatrix4(twin.matrixWorld);
+function objView(t,kant,d=24){const g=geb.children.find(c=>c.userData.g&&c.userData.g.t===t),p=g.position,r=g.rotation.y,fx=Math.sin(r)*kant,fz=Math.cos(r)*kant,rx=Math.cos(r),rz=-Math.sin(r);
+  return [V(p.x+fx*d+rx*d*.45,d*.4,p.z+fz*d+rz*d*.45),V(p.x,2.5,p.z)]}
+const VIEWS={overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
+  eiken:()=>{const s=FOTO.pxm,x=(2475-FOTO.cx)/s,z=(1454-FOTO.cy)/s;return [V(x+45,14,z-35),V(x,9,z)]},erf:()=>[V(-150,175,-70),V(-15,0,90)],voorkant:()=>{const b=barnGrp.position,r=barnGrp.rotation.y,fx=Math.sin(r),fz=Math.cos(r);return [V(b.x+fx*42-fz*16,6,b.z+fz*42+fx*16),V(b.x+fx*14,4,b.z+fz*14)]},boerderij:()=>{tInt.checked=true;applyVis();const b=barnGrp.position,r=barnGrp.rotation.y;return [V(b.x+Math.sin(r)*30-Math.cos(r)*12,26,b.z+Math.cos(r)*30+Math.sin(r)*12),V(b.x+Math.sin(r)*6,0,b.z+Math.cos(r)*6)]},bassin:()=>{const b=bas.position;return [V(b.x+27,14,b.z+30),V(b.x,-1,b.z)]}};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===b.dataset.v));
+  const [p,t]=VIEWS[b.dataset.v]();fly={p0:camera.position.clone(),t0:controls.target.clone(),p,t,k:0};
+  if(b.dataset.open)document.getElementById(b.dataset.open).open=true;if(b.dataset.s)select(b.dataset.s)});
+const fS=document.getElementById('fS'),fR=document.getElementById('fR');
+fS.addEventListener('input',()=>{const v=parseFloat(fS.value);if(v>=4&&v<=20){FOTO.pxm=v;placeFoto()}});
+fR.addEventListener('input',()=>{const v=parseFloat(fR.value);if(v>=-45&&v<=45){FOTO.corr=v;twin.rotation.y=FOTO.hoek+v*Math.PI/180;placeSub()}});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- zonnestand (Herenboerderij Oale Esch, Vaaltweg 6 Borne, ± 52,305° NB, 6,715° OL) en kompas ---------- */
+const LAT=52.305,LON=6.715,JAAR=2026,RAD=Math.PI/180;
+// noorden in de wereld: noordpijl landschapsplan (recht omhoog) via de 2,45° draaiing naar het inrichtingsplan
+const NOORD=new THREE.Vector3(Math.sin(2.4528*RAD),0,-Math.cos(2.4528*RAD)),OOST=new THREE.Vector3(Math.cos(2.4528*RAD),0,Math.sin(2.4528*RAD));
+function zonPos(ms){const d=(ms-Date.UTC(2000,0,1,12))/864e5,g=(357.529+.98560028*d)%360,q=(280.459+.98564736*d)%360,
+  L=q+1.915*Math.sin(g*RAD)+.02*Math.sin(2*g*RAD),e=23.439-3.6e-7*d,RA=Math.atan2(Math.cos(e*RAD)*Math.sin(L*RAD),Math.cos(L*RAD))/RAD,
+  dec=Math.asin(Math.sin(e*RAD)*Math.sin(L*RAD)),gmst=((18.697374558+24.06570982441908*d)%24+24)%24,HA=((gmst+LON/15)*15-RA)*RAD,la=LAT*RAD;
+  const el=Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(HA)),az=Math.atan2(-Math.sin(HA),Math.tan(dec)*Math.cos(la)-Math.sin(la)*Math.cos(HA));
+  return {el:el/RAD,az:((az/RAD)+360)%360}}
+const lastSun=(m)=>{const d=new Date(Date.UTC(JAAR,m+1,0));return Date.UTC(JAAR,m,d.getUTCDate()-d.getUTCDay(),1)};
+function lokaalNaarUTC(doy,uur){const base=Date.UTC(JAAR,0,1)+(doy-1)*864e5;let t=base+(uur-1)*36e5;if(t>=lastSun(2)&&t<lastSun(9))t=base+(uur-2)*36e5;return t}
+const isZomertijd=(doy)=>{const t=Date.UTC(JAAR,0,1)+(doy-1)*864e5+12*36e5;return t>=lastSun(2)&&t<lastSun(9)};
+const fmtTijd=u=>{const h=Math.floor(u+1e-6),m=Math.round((u-h)*60);return String(h%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const fmtDag=doy=>new Date(Date.UTC(JAAR,0,doy)).toLocaleDateString('nl-NL',{day:'numeric',month:'long',timeZone:'UTC'});
+const WIND=['N','NO','O','ZO','Z','ZW','W','NW'],wind=a=>WIND[Math.round(a/45)%8];
+const skyC=document.createElement('canvas');skyC.width=2;skyC.height=256;const skyT=new THREE.CanvasTexture(skyC);scene.background=skyT;
+const mix=(a,b,t)=>{const A=new THREE.Color(a),B=new THREE.Color(b);return A.lerp(B,Math.max(0,Math.min(1,t)))};
+const hemi=scene.children.find(o=>o.isHemisphereLight);
+const zDag=document.getElementById('zDag'),zUur=document.getElementById('zUur');
+function zetZon(){
+  const doy=+zDag.value,uur=+zUur.value,p=zonPos(lokaalNaarUTC(doy,uur)),el=p.el*RAD,az=p.az*RAD;
+  const dir=new THREE.Vector3().addScaledVector(OOST,Math.sin(az)*Math.cos(el)).addScaledVector(NOORD,Math.cos(az)*Math.cos(el));dir.y=Math.sin(el);
+  sun.position.copy(dir).multiplyScalar(260);sun.target.position.set(0,0,0);
+  const dag=Math.max(0,Math.min(1,(p.el+6)/14)),boven=Math.max(0,Math.min(1,p.el/12));
+  sun.intensity=.95*boven;sun.color.copy(mix(0xff8a3d,0xfff0d8,p.el/35));
+  if(hemi){hemi.intensity=.12+.5*dag;hemi.color.copy(mix(0x2a3550,0xdcecff,dag))}
+  const sch=p.el>-6&&p.el<8?1-Math.abs(p.el-1)/7:0,top=mix(0x0b1328,0x2f7fd6,dag),bot=mix(0x1a2340,0xd9ecf7,dag).lerp(new THREE.Color(0xf0a060),Math.max(0,sch)*.7);
+  const x=skyC.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#'+top.getHexString());gr.addColorStop(.62,'#'+top.clone().lerp(bot,.55).getHexString());gr.addColorStop(1,'#'+bot.getHexString());
+  x.fillStyle=gr;x.fillRect(0,0,2,256);skyT.needsUpdate=true;scene.fog.color.copy(bot);
+  // zonsopkomst/-ondergang voor deze dag
+  let op=null,onder=null,prev=null,max=-90;for(let u=0;u<=24;u+=1/12){const e=zonPos(lokaalNaarUTC(doy,u)).el;max=Math.max(max,e);if(prev!==null){if(prev<-.833&&e>=-.833)op=u;if(prev>=-.833&&e<-.833)onder=u}prev=e}
+  document.getElementById('zDagL').textContent=fmtDag(doy);document.getElementById('zUurL').textContent=fmtTijd(uur)+(isZomertijd(doy)?' (zomertijd)':' (wintertijd)');
+  document.getElementById('zInfo').innerHTML=`<div><b>${p.el>0?fmt(p.el,0)+'°':'onder'}</b><span>zonnehoogte${p.el>0?' · '+wind(p.az)+' ('+fmt(p.az,0)+'°)':''}</span></div><div><b>${fmt(max,0)}°</b><span>hoogste stand vandaag</span></div><div><b>${op!==null?fmtTijd(op):'–'}</b><span>zon op</span></div><div><b>${onder!==null?fmtTijd(onder):'–'}</b><span>zon onder</span></div>`;
+  zonAz=p.az;zonEl=p.el}
+let zonAz=180,zonEl=30,spelen=null;
+zDag.addEventListener('input',zetZon);zUur.addEventListener('input',zetZon);
+const zetNu=()=>{const n=new Date(),doy=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,1))/864e5)+1;
+  zDag.value=doy;const loc=new Intl.DateTimeFormat('nl-NL',{hour:'numeric',minute:'numeric',hour12:false,timeZone:'Europe/Amsterdam'}).formatToParts(n);
+  zUur.value=+loc.find(p=>p.type==='hour').value+(+loc.find(p=>p.type==='minute').value)/60;zetZon()};
+document.getElementById('zNu').onclick=zetNu;
+document.getElementById('zLang').onclick=()=>{zDag.value=172;zetZon()};
+document.getElementById('zKort').onclick=()=>{zDag.value=355;zetZon()};
+document.getElementById('zSpeel').onclick=e=>{if(spelen){clearInterval(spelen);spelen=null;e.target.textContent='▶ Dag afspelen';return}
+  e.target.textContent='❚❚ Pauze';spelen=setInterval(()=>{let u=+zUur.value+.05;if(u>22)u=4;zUur.value=u;zetZon()},60)};
+{const n=new Date(),doy=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,1))/864e5)+1;zDag.value=doy;zUur.value=12.5;zetZon()}
+// kompas: draait mee met de camera
+const kompas=document.getElementById('kompas'),kNaald=kompas.querySelector('.naald'),kZon=kompas.querySelector('.kzon');
+function zetKompas(){const f=new THREE.Vector3().subVectors(controls.target,camera.position);f.y=0;if(f.lengthSq()<1e-6)camera.getWorldDirection(f).setY(0);f.normalize();
+  const r=new THREE.Vector3(-f.z,0,f.x),ang=Math.atan2(NOORD.dot(r),NOORD.dot(f));kNaald.style.transform=`rotate(${ang}rad)`;
+  kZon.style.transform=`rotate(${ang+zonAz*RAD}rad) translateY(-27px)`;kZon.style.opacity=zonEl>0?1:.25}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+function loop(){requestAnimationFrame(loop);
+  if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
+    camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
+  controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
+build();tekenExtra();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+}
+</script>
+</body>
+</html>
