@@ -30,6 +30,10 @@ main{flex:1;display:flex;min-height:0}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .lbl{position:absolute;transform:translate(-50%,-50%);background:rgba(101,5,0,.92);color:#fff;font:600 13px Barlow,sans-serif;padding:2px 8px;border-radius:3px;white-space:nowrap;pointer-events:none}
 .hint{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.88);color:#333;font-size:13px;padding:6px 10px;border-radius:4px;pointer-events:none}
+#legPop{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;width:min(760px,94%);background:#fff;border-top:4px solid #650500;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:10px 12px 8px;z-index:6;max-height:calc(100% - 32px);overflow:auto}
+#legPop b{display:block;color:#650500;font-size:15px;margin:0 36px 6px 2px}
+#legPop img{display:block;width:100%;height:auto;border-radius:3px}
+#legPop button{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:transparent;font-size:22px;line-height:1;color:#650500;cursor:pointer}
 #kaart{position:absolute;display:none;width:min(240px,70vw);transform:translate(-50%,calc(-100% - 16px));background:#fff;color:#1a1a1a;border-top:4px solid #650500;border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:10px 34px 12px 12px;font-size:14px;line-height:1.4;z-index:5}
 #kaart::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff}
 #kaart b{display:block;font-size:16px;color:#650500;line-height:1.2}
@@ -114,6 +118,7 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
   <div id="stage">
     <div id="kompas" aria-label="Kompas"><div class="naald"><span>N</span></div><div class="kzon"></div></div>
     <div class="hint">Slepen = draaien · scrollen/knijpen = zoomen · klik op een gebouw, boom of kas</div>
+    <div id="legPop" role="dialog" aria-label="Legcurve kippen"><button aria-label="Sluiten">×</button><b>Kipcaravan · eierproductie vs. Lohmann-curve</b><img src="legcurve.jpg" alt="Werkelijk legpercentage (22 juni – 24 okt) tegenover de Lohmann-norm, week 18–40"></div>
     <div id="kaart" role="dialog" aria-live="polite"><button aria-label="Sluiten">×</button><span class="k-nr"></span><b class="k-soort"></b><div class="k-ras"></div><div class="k-not"></div></div>
     <div id="err">De 3D-weergave kon niet laden. Probeer de pagina te verversen of een andere browser.</div>
   </div>
@@ -736,6 +741,7 @@ const ERF={"vak":{"A":{"poly":[[[1717.7,1434.9],[1717.9,1455.0],[1749.3,1463.6]]
 const erfG=new THREE.Group();scene.add(erfG);const zichtG=new THREE.Group();scene.add(zichtG);
 const VAKINFO={A:['Vak A · stroken tussen compostopslag',0x5e4a32],B:['Vak B · bosrandbeplanting',0x5f7a40],C:['Vak C · smalle plantstrook',0x617c42],D:['Vak D · plantstrook N-zijde bassin',0x617c42],
   E:['Vak E · verlengde bosbeplanting',0x56703c],F:['Vak F · schuine plantstrook',0x617c42],G:['Vak G · druiven',0x7a6a4a]};
+document.querySelector('#legPop button').onclick=e=>{e.stopPropagation();document.getElementById('legPop').style.display='none'};
 function placeErf(){
   [erfG,zichtG].forEach(G=>G.children.slice().forEach(o=>{G.remove(o);o.traverse(c=>{const i=gebPicks.indexOf(c);if(i>=0)gebPicks.splice(i,1)})}));
   const s=FOTO.pxm,W=(px,py)=>[(px-FOTO.cx)/s,(py-FOTO.cy)/s],O=new THREE.Object3D(),col=new THREE.Color();
@@ -845,6 +851,7 @@ renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clie
   const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
   const hits=ray.intersectObjects(vis,false);const h=hits.find(x=>x.object.userData.type!=='folie')||hits[0];
+  {const lp=document.getElementById('legPop'),open=lp.style.display==='block';lp.style.display=(h&&h.object.userData.type==='kipcaravan'&&!open)?'block':'none'}
   if(h&&h.object.userData.type==='fruitboom'&&h.instanceId!=null){const i=h.object.userData.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,f=VEG.f[i];
     if(f&&f[2]===1){const b=OUDEBOMEN.find(o=>o.px===f[0]&&o.py===f[1]);if(b){selectBoom(b);return}}}
   if(h&&h.object.userData.type==='extra'){const b=h.object.userData.b,S=SOORTEN[b.soort]||SOORTEN.boom;selectBoom({kop:(b.vast?'':'Bijgeplaatst: ')+S.n,px:b.px,py:b.py,y:S.h+.8,soort:S.n,ras:'± '+fmt(S.h,1)+' m hoog',notitie:b.vast?'Bijgeplaatst op 28 november 2026.':'Zelf bijgeplaatst (nr. '+(h.object.userData.idx+1)+'), nog alleen in deze browser. Verwijderen kan in de lijst onder Bomen bijplaatsen.'});return}
