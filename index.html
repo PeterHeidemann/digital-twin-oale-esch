@@ -803,11 +803,16 @@ function placeErf(){
    // gevlochten wilgen-/hazelaarscherm (± 1 m hoog) op palen, zoals op de foto
    {const n=Math.round(2*Math.PI*Math.sqrt((S.a*S.a+S.b*S.b)/2)/.9),pM=new THREE.MeshStandardMaterial({color:0x6e6640,roughness:.9}),
      rM=[0x7d7848,0x8c8653,0x6f6b3e].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85})),pt=a=>[Math.cos(a)*S.a,Math.sin(a)*S.b];
-    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,[px,pz]=pt(a),hh=1.05+((i*37)%7)*.03,p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,hh,7),pM);p.position.set(px,hh/2,pz);p.castShadow=true;p.userData={type:'erf_speel'};g.add(p)}
+    // opening midden achter: het uiteinde van de lange as dat van de Twickelschuur af ligt
+    const [sx,sz]=W(2278.1,1258.5),wp=a=>{const [lx,lz]=pt(a);return [x+lx*Math.cos(ang)+lz*Math.sin(ang),z-lx*Math.sin(ang)+lz*Math.cos(ang)]},
+      d2=a=>{const [u,v]=wp(a);return (u-sx)**2+(v-sz)**2},a0=d2(Math.PI/2)>d2(-Math.PI/2)?Math.PI/2:-Math.PI/2,gap=.75/S.a,
+      dicht=a=>{let d=Math.abs(((a-a0)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);return d<gap};
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2;if(dicht(a))continue;const [px,pz]=pt(a),hh=1.05+((i*37)%7)*.03,p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,hh,7),pM);p.position.set(px,hh/2,pz);p.castShadow=true;p.userData={type:'erf_speel'};g.add(p)}
+    [a0-gap,a0+gap].forEach(a=>{const [px,pz]=pt(a),p=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,1.3,8),pM);p.position.set(px,.65,pz);p.castShadow=true;p.userData={type:'erf_speel'};g.add(p)});
     for(let l=0;l<15;l++){const y=.08+l*.062,ph=l%2,pts=[],m=n*4;
-      for(let k=0;k<=m;k++){const a=k/m*Math.PI*2,[px,pz]=pt(a),nx=Math.cos(a)/S.a,nz=Math.sin(a)/S.b,nl=Math.hypot(nx,nz),w=Math.sin((k/4+ph)*Math.PI)*.045;
+      for(let k=0;k<=m;k++){const a=a0+gap+k/m*(Math.PI*2-2*gap),[px,pz]=pt(a),nx=Math.cos(a)/S.a,nz=Math.sin(a)/S.b,nl=Math.hypot(nx,nz),w=Math.sin((k/4+ph)*Math.PI)*.045;
         pts.push(new THREE.Vector3(px+nx/nl*w,y+Math.sin(k*.37+l)*.012,pz+nz/nl*w))}
-      const t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),m,.027,5,true),rM[l%3]);t.castShadow=true;t.receiveShadow=true;t.userData={type:'erf_speel'};g.add(t)}}
+      const t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false),m,.027,5,false),rM[l%3]);t.castShadow=true;t.receiveShadow=true;t.userData={type:'erf_speel'};g.add(t)}}
    g.add(Object.assign(blok(2,.3,2,0xe2d3a4,0,.15,-S.b*.3),{userData:{type:'erf_speel'}}));
    g.traverse(c=>{if(c.isMesh)gebPicks.push(c)});erfG.add(g);gebLabels.push([new THREE.Vector3(x,3,z),'Speelplek'])}
   // laurierhaag (U-vorm voor het woonhuis), 1,5 m hoog
