@@ -320,6 +320,7 @@ const TYPES={
   erf_G:{n:'Vak G · druiven',f:0,meta:'1 rij van 30 m',d:'Eén rij druiven langs de kas, aan palen en draad.'},
   erf_till:{n:'Drijftil met moerasplanten',f:0,meta:'3 × 25 m² · helofytenfilter',d:'Drie drijftillen met inheemse moerasplanten in het waterbassin. Ze werken als helofytenfilter en zijn een plek voor insecten en vogels.'},
   erf_laurier:{n:'Laurierhaag',f:0,meta:'± 1,5 m hoog · U-vorm voor het woonhuis',d:'Geschoren laurierhaag van ongeveer 1,5 m hoog in een U-vorm voor het woonhuis, langs de oprit. Groenblijvend, dus ook in de winter een groene afscherming.'},
+  trekker:{n:'Trekker Deutz-Fahr 4070E',f:0,meta:'compacte trekker met hefmast en palletvork',d:'Groene Deutz-Fahr 4070E met rolbeugel, zwaailamp en GPS-ontvangers, met achterop een rode hefmast met palletvork voor het verplaatsen van kratten en pallets. Staat geparkeerd op de bestrating achter de boerderij.'},
   erf_speel:{n:'Speelplek met vlechtscherm',f:0,meta:'voor de kleine kinderen · zie plan WG speelplek',d:'Speelplek naast de Twickelschuur, omheind met een gevlochten scherm van wilgen- en hazelaartenen tussen palen (± 1 m hoog). De inrichting volgt uit het plan van de werkgroep speelplek.'},
   struik:{n:'Struiken / haag',f:0,meta:'1,50 m hoog',d:'Struiken en hagen van 1,50 m hoog op de groene vlakken van het plan, onder meer rond het bassin en langs het pad bij de kas.'},
   kipcaravan:{n:'Kipcaravan',f:0,meta:'± 11 × 4 m · ± 3,1 m hoog',d:'Verrijdbare kippenstal naast de Twickelschuur: donkere wanden met witte hoeken, licht gebogen grijs dak met witte boeiboord, witte deur en raam aan de kopse kant.'}
@@ -827,6 +828,31 @@ function placeErf(){
    for(let d=0;d<L;d+=3.5){const m=blok(.35,.04,2,0xffffff,x1+(x2-x1)*d/L,.12,z1+(z2-z1)*d/L);m.rotation.y=r;zichtG.add(m)}
    gebLabels.push([new THREE.Vector3((x1+x2)/2,2,(z1+z2)/2),'Zichtlijn open houden'])}
 }
+
+/* ---------- trekker Deutz-Fahr 4070E met hefmast, op de bestrating achter de boerderij ---------- */
+function placeTrekker(){const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(1416-FOTO.cy)/s,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-210,227)+Math.PI;
+  const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}),groen=M(0x4fc73d),zwart=M(0x1d1f1e),grijs=M(0xb9bcbd),rood=M(0xd4261c),band=M(0x232322),
+    box=(w,hh,d,m,px,py,pz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.position.set(px,py,pz);o.castShadow=true;g.add(o);return o},
+    cyl=(r,l,m,px,py,pz,rx,rz,seg=18)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg),m);o.position.set(px,py,pz);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;o.castShadow=true;g.add(o);return o};
+  // wielen (x = rijrichting, achteras op x=0)
+  [[0,.66,.42,.72],[1.85,.42,.27,.62]].forEach(([wx,r,bw,sp])=>[-1,1].forEach(k=>{cyl(r,bw,band,wx,r,k*sp,Math.PI/2,0,24);cyl(r*.62,bw+.02,grijs,wx,r,k*sp,Math.PI/2,0,20)}));
+  // spatborden achter
+  [-1,1].forEach(k=>box(1.25,.08,.5,zwart,0,1.38,k*.72));
+  // motorkap en chassis
+  box(1.6,.62,.66,groen,1.75,1.0,0);box(.5,.32,.68,zwart,2.3,1.0,0);box(2.4,.3,.5,M(0x2b2d2c),1.0,.6,0);
+  box(.04,.18,.7,zwart,1.75,1.08,0).position.y=1.12;
+  // stoel, stuur, motorkap-strip
+  box(.42,.1,.45,zwart,.15,1.42,0);box(.08,.45,.45,zwart,-.08,1.65,0);
+  cyl(.2,.03,zwart,.75,1.75,0,0,Math.PI/2.6,16);cyl(.02,.5,zwart,.85,1.55,0,0,-.8,6);
+  // rolbeugel met zwaailamp en GPS
+  [-1,1].forEach(k=>box(.1,1.25,.1,zwart,-.35,2.0,k*.42));box(.12,.1,.94,zwart,-.35,2.62,0);
+  cyl(.08,.14,M(0xff8a00),-.35,2.75,0);[-1,1].forEach(k=>{box(.04,.04,.35,zwart,-.35,2.7,k*.55);cyl(.08,.04,zwart,-.35,2.74,k*.72)});
+  // driepuntshefinrichting + hefmast met vork (achter)
+  box(.25,.15,.5,zwart,-.62,.75,0);
+  [-1,1].forEach(k=>box(.14,2.2,.1,rood,-.88,1.35,k*.3));box(.14,.14,.74,rood,-.88,2.4,0);box(.14,.16,.74,rood,-.88,.45,0);
+  box(.06,.7,.62,M(0x8a1c15),-.95,1.0,0);
+  [-1,1].forEach(k=>{box(.06,.55,.1,M(0x3a3a3a),-1.0,.55,k*.26);box(1.15,.05,.1,M(0x3a3a3a),-1.58,.3,k*.26)});
+  g.traverse(c=>{if(c.isMesh){c.userData={type:'trekker'};gebPicks.push(c)}});geb.add(g);gebLabels.push([new THREE.Vector3(x,3.3,z),'Trekker'])}
 /* ---------- AHN-hoogtekaart (AHN4 DTM 0,5 m, PDOK; plattegrond ingepast op RD via de PDOK-luchtfoto) ---------- */
 const AHN=Object.assign({"nx": 516, "nz": 348, "x0": -405.623, "z0": -342.055, "st": 2.5, "ref": 13.5},{h:null});let terrOn=false,terrEx=3;
 new Promise((ok,nok)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=nok;im.src='ahn.png'}).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data,H=new Uint16Array(c.width*c.height);for(let i=0;i<H.length;i++)H[i]=d[4*i]<<8|d[4*i+1];AHN.h=H;ahnKlaar()}).catch(()=>{const l=document.getElementById('ahnStat');if(l)l.textContent='Hoogtekaart kon niet geladen worden.'});
@@ -1093,7 +1119,7 @@ function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
   controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
-build();tekenExtra();placeAgro();placeErf();renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+build();tekenExtra();placeAgro();placeErf();try{placeTrekker()}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
 </body>
