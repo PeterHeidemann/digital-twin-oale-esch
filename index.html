@@ -90,29 +90,35 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--acc) 18
 .dims em{font-style:italic;font-weight:500;font-size:12px;color:var(--bxt);margin-left:4px}
 .dims input{width:100%;height:40px;font:16px Barlow;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-align:right}
 small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
-@media(max-width:820px){
-  body{overflow:auto;height:auto}
-  main{flex-direction:column}
-  #stage{flex:none;height:62vh;min-height:320px}
-  aside{width:auto}
-  .brand{border-bottom-right-radius:32px}
-  .views{padding:8px}
-}
-@media(max-width:600px){.views button{padding:0 10px;font-size:13px}.brand b{font-size:19px}}
+@media(max-width:600px){.brand b{font-size:17px}.brand span{display:none}}
+
+/* ---- één paneel ---- */
+header{align-items:center}
+#menuKnop{margin-left:auto;margin-right:14px;height:38px;padding:0 16px;border:1px solid rgba(255,255,255,.55);border-radius:22px;background:transparent;color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer}
+#menuKnop:hover,#menuKnop[aria-expanded=true]{background:#fff;color:var(--bx)}
+main{position:relative}
+aside#paneel{position:absolute;top:12px;right:12px;max-height:calc(100% - 24px);width:392px;padding:0;background:var(--panel);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;z-index:5}
+aside#paneel.dicht{display:none}
+.ptop{display:flex;align-items:stretch;background:var(--bx);flex:none}
+.tabs{display:flex;flex:1;gap:1px;padding:6px 0 0 6px}
+.tabs button{border:0;background:transparent;color:#f1d9d6;font:600 14px Barlow,sans-serif;padding:8px 7px;border-radius:4px 4px 0 0;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--bxt)}
+.tabs button:hover{color:#fff}.tabs button[aria-selected=true]:hover{color:var(--bxt)}
+#paneelDicht{width:40px;border:0;background:transparent;color:#fff;font-size:24px;cursor:pointer}
+.tab{overflow-y:auto;padding:12px 12px 20px;flex:1}
+.tab[hidden]{display:none}
+.tabkop{font-weight:700;color:var(--bxt);margin:0 0 10px}
+#info{position:absolute;left:12px;top:88px;width:min(320px,calc(100% - 24px));max-height:calc(100% - 110px);overflow:auto;display:none;background:#fff;border-top:4px solid var(--bx);border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.25);padding:12px 40px 10px 14px;z-index:4}
+#info h2{display:none}
+#info .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:transparent;font-size:22px;line-height:1;color:var(--bx);cursor:pointer}
+#tip{position:absolute;display:none;pointer-events:none;background:rgba(101,5,0,.94);color:#fff;font:600 13px Barlow,sans-serif;padding:3px 9px;border-radius:3px;white-space:nowrap;z-index:6;transform:translate(12px,-130%)}
+@media(max-width:900px){aside#paneel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;height:56%;border-radius:10px 10px 0 0}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><b>HERENBOERDERIJ OALE ESCH</b><span>Digital twin · Vaaltweg 6, Borne</span></div>
-  <nav class="views" aria-label="Camerastandpunt">
-    <button data-v="erf" aria-pressed="true">Erf</button>
-    <button data-v="landschap">Landschap</button>
-    <button data-v="overzicht" data-open="kasDet">Tunnelkassen</button>
-    <button data-v="voorkant">Boerderij</button>
-    <button data-v="boomgaard">Boomgaard</button>
-    <button data-v="bassin">Bassin</button>
-    <button data-v="agro">Agroforestry</button>
-  </nav>
+  <button id="menuKnop" aria-expanded="true" aria-controls="paneel">☰ Menu</button>
 </header>
 <main>
   <div id="stage">
@@ -121,10 +127,24 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
     <div id="legPop" role="dialog" aria-label="Legcurve kippen"><button aria-label="Sluiten">×</button><b>Kipcaravan · eierproductie vs. Lohmann-curve</b><img src="legcurve.jpg" alt="Werkelijk legpercentage (22 juni – 24 okt) tegenover de Lohmann-norm, week 18–40"></div>
     <div id="kaart" role="dialog" aria-live="polite"><button aria-label="Sluiten">×</button><span class="k-nr"></span><b class="k-soort"></b><div class="k-ras"></div><div class="k-not"></div></div>
     <div id="err">De 3D-weergave kon niet laden. Probeer de pagina te verversen of een andere browser.</div>
+    <div id="info" role="region" aria-live="polite"></div>
+    <div id="tip"></div>
   </div>
-  <aside>
-    <section>
-      <h2>Op de boerderij</h2>
+  <aside id="paneel">
+    <div class="ptop">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="plek" aria-selected="true">Plekken</button>
+        <button role="tab" data-tab="weer">Weergave</button>
+        <button role="tab" data-tab="zon">Zon</button>
+        <button role="tab" data-tab="kassen">Kassen</button>
+        <button role="tab" data-tab="bomen">Bomen</button>
+        <button role="tab" data-tab="meer">Meer</button>
+      </div>
+      <button id="paneelDicht" aria-label="Menu sluiten">×</button>
+    </div>
+    <div class="tab" data-tab="plek">
+      <section>
+        <h2>Op de boerderij</h2>
       <div class="plekken">
         <button data-v="erf">Erf</button>
         <button data-v="landschap">Landschap</button>
@@ -141,25 +161,14 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
         <button data-v="agro" data-s="agro_singel">Agroforestry</button>
         <button data-v="grondwater">Grondwaterputten</button>
       </div>
-    </section>
-    <section id="info">
-      <h2>Onderdeel</h2>
-      <p>Klik op een gebouw, boom, kas of het bassin – of kies hierboven een plek.</p>
-    </section>
-    <section>
-      <h2>Bomen bijplaatsen <small id="bAantal" class="tel"></small></h2>
-      <div class="bp"><label for="bSoort">Soort</label><select id="bSoort"><option value="eik">Eik (± 22 m)</option><option value="boom" selected>Loofboom (± 12 m)</option><option value="fruit">Jonge fruitboom (± 2,5 m)</option><option value="struik">Struik (1,5 m)</option></select></div>
-      <div class="zk"><button id="bMode" aria-pressed="false">Bomen plaatsen</button><button id="bUndo">Laatste weg</button><button id="bKopie">Kopieer lijst</button></div>
-      <p id="bHint" style="display:none;margin-top:8px">Klik op de grond om een boom te zetten. Slepen draait nog steeds de camera.</p>
-      <ul id="bLijst" class="blijst"></ul>
-      <textarea id="bTekst" class="btekst" rows="4" readonly aria-label="Lijst met bijgeplaatste bomen"></textarea>
-      <small>Bewaard in deze browser. Stuur de gekopieerde lijst naar Claude om de bomen vast in het model op te nemen.</small>
-    </section>
-    <section>
-      <h2>Weergave</h2>
+      </section>
+    </div>
+    <div class="tab" data-tab="weer" hidden>
+      <section>
+        <h2>Weergave</h2>
       <div class="tog">
         <label><input type="checkbox" id="tMaten" checked> Maten</label>
-        <label><input type="checkbox" id="tLbl" checked> Labels</label>
+        <label><input type="checkbox" id="tLbl"> Labels altijd tonen</label>
         <label><input type="checkbox" id="tMens" checked> Mens (1,80 m)</label>
         <label><input type="checkbox" id="tOmg" checked> Ondergrond</label>
         <label><input type="checkbox" id="tVeg" checked> Beplanting</label>
@@ -171,9 +180,12 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
         <label><input type="checkbox" id="tGw"> Grondwater onder maaiveld</label>
         <label><input type="checkbox" id="tInt"> Interieur boerderij</label>
       </div>
-    </section>
-    <section>
-      <h2>Zon &amp; tijd</h2>
+        <small>Labels uit? Beweeg de muis over een gebouw, boom of put om de naam te zien.</small>
+      </section>
+    </div>
+    <div class="tab" data-tab="zon" hidden>
+      <section>
+        <h2>Zon &amp; tijd</h2>
       <div class="zr"><label for="zDag">Datum</label><output id="zDagL"></output></div>
       <input id="zDag" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
       <div class="zr"><label for="zUur">Tijd</label><output id="zUurL"></output></div>
@@ -182,8 +194,10 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
         <button id="zNu">Nu</button><button id="zLang">21 juni</button><button id="zKort">21 december</button><button id="zSpeel">▶ Dag afspelen</button>
       </div>
       <div class="kpi" id="zInfo" style="margin-top:10px"></div>
-    </section>
-    <details id="kasDet" class="grp"><summary>Tunnelkassen <small>2 × 9,60 × 36 m · in aanbouw</small></summary>
+      </section>
+    </div>
+    <div class="tab" data-tab="kassen" id="kasDet" hidden>
+      <p class="tabkop">Tunnelkassen · 2 × 9,60 × 36 m · in aanbouw</p>
     <section>
       <h2>Bouwfase</h2>
       <div class="phase">
@@ -220,8 +234,19 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
       </div>
       <small>Breedte en lengte zijn opgegeven; goothoogte, nokhoogte en boogafstand zijn geschat uit de foto's. Vul de echte maten in, dan rekent alles mee.</small>
     </section>
-    </details>
-    <details class="grp"><summary>Ondergrond &amp; schaal</summary>
+    </div>
+    <div class="tab" data-tab="bomen" hidden>
+      <section>
+      <h2>Bomen bijplaatsen <small id="bAantal" class="tel"></small></h2>
+      <div class="bp"><label for="bSoort">Soort</label><select id="bSoort"><option value="eik">Eik (± 22 m)</option><option value="boom" selected>Loofboom (± 12 m)</option><option value="fruit">Jonge fruitboom (± 2,5 m)</option><option value="struik">Struik (1,5 m)</option></select></div>
+      <div class="zk"><button id="bMode" aria-pressed="false">Bomen plaatsen</button><button id="bUndo">Laatste weg</button><button id="bKopie">Kopieer lijst</button></div>
+      <p id="bHint" style="display:none;margin-top:8px">Klik op de grond om een boom te zetten. Slepen draait nog steeds de camera.</p>
+      <ul id="bLijst" class="blijst"></ul>
+      <textarea id="bTekst" class="btekst" rows="4" readonly aria-label="Lijst met bijgeplaatste bomen"></textarea>
+      <small>Bewaard in deze browser. Stuur de gekopieerde lijst naar Claude om de bomen vast in het model op te nemen.</small>
+      </section>
+    </div>
+    <div class="tab" data-tab="meer" hidden>
     <section>
       <h2>Ondergrond: inrichtingsplan</h2>
       <p>De geschakelde kas staat op de twee bovenste grijze rechthoeken; de derde (vrijstaande kas) is gepland maar nog niet gebouwd. Bomen staan op de donkergroene vlakken, struiken van 1,50 m op de groene; het lichtgroen is gras.</p>
@@ -231,7 +256,7 @@ small{display:block;color:var(--muted);font-size:13px;margin-top:8px}
       </div>
       <small>Bij 8,6 klopt de lengte van de getekende kassen (36 m); de breedte past daar goed bij. Gebouwen, bassin en beplanting schalen mee.</small>
     </section>
-    </details>
+    </div>
   </aside>
 </main>
 
@@ -968,7 +993,7 @@ const VIEWS={grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(230
   eiken:()=>{const s=FOTO.pxm,x=(2475-FOTO.cx)/s,z=(1454-FOTO.cy)/s;return [V(x+45,14,z-35),V(x,9,z)]},agro:()=>{const s=FOTO.pxm,x=(AGRO.ctr[0]-FOTO.cx)/s,z=(AGRO.ctr[1]-FOTO.cy)/s;return [V(x-70,120,z-170),V(x,0,z)]},erfbepl:()=>{const b=bas.position;return [V(b.x+55,60,b.z+70),V(b.x+12,0,b.z-8)]},erf:()=>[V(-150,175,-70),V(-15,0,90)],voorkant:()=>{const b=barnGrp.position,r=barnGrp.rotation.y,fx=Math.sin(r),fz=Math.cos(r);return [V(b.x+fx*42-fz*16,6,b.z+fz*42+fx*16),V(b.x+fx*14,4,b.z+fz*14)]},boerderij:()=>{tInt.checked=true;applyVis();const b=barnGrp.position,r=barnGrp.rotation.y;return [V(b.x+Math.sin(r)*30-Math.cos(r)*12,26,b.z+Math.cos(r)*30+Math.sin(r)*12),V(b.x+Math.sin(r)*6,0,b.z+Math.cos(r)*6)]},bassin:()=>{const b=bas.position;return [V(b.x+27,14,b.z+30),V(b.x,-1,b.z)]}};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===b.dataset.v));
   const [p,t]=VIEWS[b.dataset.v]();fly={p0:camera.position.clone(),t0:controls.target.clone(),p,t,k:0};
-  if(b.dataset.open)document.getElementById(b.dataset.open).open=true;if(b.dataset.s)select(b.dataset.s)});
+  if(b.dataset.open)openTab('kassen');if(b.dataset.s)select(b.dataset.s)});
 const fS=document.getElementById('fS'),fR=document.getElementById('fR');
 fS.addEventListener('input',()=>{const v=parseFloat(fS.value);if(v>=4&&v<=20){FOTO.pxm=v;placeFoto()}});
 fR.addEventListener('input',()=>{const v=parseFloat(fR.value);if(v>=-45&&v<=45){FOTO.corr=v;twin.rotation.y=FOTO.hoek+v*Math.PI/180;placeSub()}});
@@ -1024,6 +1049,32 @@ const kompas=document.getElementById('kompas'),kNaald=kompas.querySelector('.naa
 function zetKompas(){const f=new THREE.Vector3().subVectors(controls.target,camera.position);f.y=0;if(f.lengthSq()<1e-6)camera.getWorldDirection(f).setY(0);f.normalize();
   const r=new THREE.Vector3(-f.z,0,f.x),ang=Math.atan2(NOORD.dot(r),NOORD.dot(f));kNaald.style.transform=`rotate(${ang}rad)`;
   kZon.style.transform=`rotate(${ang+zonAz*RAD}rad) translateY(-27px)`;kZon.style.opacity=zonEl>0?1:.25}
+
+/* ---------- één paneel: tabbladen, in- en uitklappen, infokaart, hover-namen ---------- */
+const paneel=document.getElementById('paneel'),menuKnop=document.getElementById('menuKnop');
+function openTab(t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('.tab').forEach(d=>d.hidden=d.dataset.tab!==t);try{localStorage.setItem('oe-tab',t)}catch(e){}}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+function zetPaneel(open){paneel.classList.toggle('dicht',!open);menuKnop.setAttribute('aria-expanded',open);try{localStorage.setItem('oe-paneel',open?'1':'0')}catch(e){}}
+menuKnop.onclick=()=>zetPaneel(paneel.classList.contains('dicht'));document.getElementById('paneelDicht').onclick=()=>zetPaneel(false);
+{let o=null,t=null;try{o=localStorage.getItem('oe-paneel');t=localStorage.getItem('oe-tab')}catch(e){}zetPaneel(o?o==='1':innerWidth>900);if(t&&document.querySelector('.tab[data-tab="'+t+'"]'))openTab(t)}
+// op mobiel: na kiezen van een plek het paneel inklappen zodat je het beeld ziet
+document.querySelectorAll('.plekken [data-v]').forEach(b=>b.addEventListener('click',()=>{if(innerWidth<=900)zetPaneel(false)}));
+{const box=document.getElementById('info');new MutationObserver(()=>{const vol=!!box.querySelector('h3');box.style.display=vol?'block':'none';
+  if(vol&&!box.querySelector('.x')){const x=document.createElement('button');x.className='x';x.setAttribute('aria-label','Sluiten');x.textContent='×';x.onclick=()=>{select(null);activeBoom=null;kaart.style.display='none'};box.prepend(x)}}).observe(box,{childList:true,subtree:true})}
+// namen bij muis-over als de labels uit staan
+const tip=document.getElementById('tip');let tipT=0;
+function naamVan(h){const u=h.object.userData,t=u.type;
+  if(t==='gw')return 'Grondwaterput '+u.put[0]+' · '+u.put[3]+' cm';
+  if(t==='extra'){const S=SOORTEN[u.b.soort]||SOORTEN.boom;return S.n}
+  if(t==='fruitboom'&&h.instanceId!=null){const i=u.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,f=VEG.f[i];if(f&&f[2]===1){const b=OUDEBOMEN.find(o=>o.px===f[0]&&o.py===f[1]);if(b)return b.nr+'. '+b.soort+' – '+b.ras}}
+  if(t==='boom'&&h.instanceId!=null){const i=u.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,tt=VEG.t[i];if(tt&&isEik(tt[0],tt[1],tt[2]))return 'Grote eik'}
+  return TYPES[t]?TYPES[t].n:null}
+renderer.domElement.addEventListener('pointermove',e=>{if(tLbl.checked||e.buttons){tip.style.display='none';return}const now=performance.now();if(now-tipT<90)return;tipT=now;
+  const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
+  const hits=ray.intersectObjects(vis,false),h=hits.find(x=>x.object.userData.type!=='folie')||hits[0],n=h&&naamVan(h);
+  if(n){tip.textContent=n;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.display='block';renderer.domElement.style.cursor='pointer'}else{tip.style.display='none';renderer.domElement.style.cursor=''}});
+renderer.domElement.addEventListener('pointerleave',()=>tip.style.display='none');
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 function loop(){requestAnimationFrame(loop);
