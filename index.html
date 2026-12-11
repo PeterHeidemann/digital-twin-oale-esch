@@ -320,7 +320,7 @@ const TYPES={
   erf_G:{n:'Vak G · druiven',f:0,meta:'1 rij van 30 m',d:'Eén rij druiven langs de kas, aan palen en draad.'},
   erf_till:{n:'Drijftil met moerasplanten',f:0,meta:'3 × 25 m² · helofytenfilter',d:'Drie drijftillen met inheemse moerasplanten in het waterbassin. Ze werken als helofytenfilter en zijn een plek voor insecten en vogels.'},
   erf_laurier:{n:'Laurierhaag',f:0,meta:'± 1,5 m hoog · U-vorm voor het woonhuis',d:'Geschoren laurierhaag van ongeveer 1,5 m hoog in een U-vorm voor het woonhuis, langs de oprit. Groenblijvend, dus ook in de winter een groene afscherming.'},
-  erf_speel:{n:'Omhaagde speelplek',f:0,meta:'voor de kleine kinderen · zie plan WG speelplek',d:'Speelplek met een haag eromheen, naast de Twickelschuur. De inrichting volgt uit het plan van de werkgroep speelplek.'},
+  erf_speel:{n:'Speelplek met vlechtscherm',f:0,meta:'voor de kleine kinderen · zie plan WG speelplek',d:'Speelplek naast de Twickelschuur, omheind met een gevlochten scherm van wilgen- en hazelaartenen tussen palen (± 1 m hoog). De inrichting volgt uit het plan van de werkgroep speelplek.'},
   struik:{n:'Struiken / haag',f:0,meta:'1,50 m hoog',d:'Struiken en hagen van 1,50 m hoog op de groene vlakken van het plan, onder meer rond het bassin en langs het pad bij de kas.'},
   kipcaravan:{n:'Kipcaravan',f:0,meta:'± 11 × 4 m · ± 3,1 m hoog',d:'Verrijdbare kippenstal naast de Twickelschuur: donkere wanden met witte hoeken, licht gebogen grijs dak met witte boeiboord, witte deur en raam aan de kopse kant.'}
 };
@@ -800,7 +800,14 @@ function placeErf(){
   // omhaagde speelplek
   {const S=ERF.speel,[x,z]=W(...S.c),ang=-(S.ang)*Math.PI/180,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ang;
    const veld=new THREE.Mesh(new THREE.CircleGeometry(1,40),flatM(0xa9cf6a));veld.scale.set(S.a*.85,S.b*.85,1);veld.rotation.x=-Math.PI/2;veld.position.y=.07;veld.userData={type:'erf_speel'};g.add(veld);
-   const n=Math.round(2*Math.PI*Math.sqrt((S.a*S.a+S.b*S.b)/2)/1);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;const h=new THREE.Mesh(crownG,flatM(i%2?0x5f8a40:0x6f9a4a));h.scale.set(.7,.6,.7);h.position.set(Math.cos(a)*S.a,.55,Math.sin(a)*S.b);h.userData={type:'erf_speel'};h.castShadow=true;g.add(h)}
+   // gevlochten wilgen-/hazelaarscherm (± 1 m hoog) op palen, zoals op de foto
+   {const n=Math.round(2*Math.PI*Math.sqrt((S.a*S.a+S.b*S.b)/2)/.9),pM=new THREE.MeshStandardMaterial({color:0x6e6640,roughness:.9}),
+     rM=[0x7d7848,0x8c8653,0x6f6b3e].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85})),pt=a=>[Math.cos(a)*S.a,Math.sin(a)*S.b];
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,[px,pz]=pt(a),hh=1.05+((i*37)%7)*.03,p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,hh,7),pM);p.position.set(px,hh/2,pz);p.castShadow=true;p.userData={type:'erf_speel'};g.add(p)}
+    for(let l=0;l<15;l++){const y=.08+l*.062,ph=l%2,pts=[],m=n*4;
+      for(let k=0;k<=m;k++){const a=k/m*Math.PI*2,[px,pz]=pt(a),nx=Math.cos(a)/S.a,nz=Math.sin(a)/S.b,nl=Math.hypot(nx,nz),w=Math.sin((k/4+ph)*Math.PI)*.045;
+        pts.push(new THREE.Vector3(px+nx/nl*w,y+Math.sin(k*.37+l)*.012,pz+nz/nl*w))}
+      const t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),m,.027,5,true),rM[l%3]);t.castShadow=true;t.receiveShadow=true;t.userData={type:'erf_speel'};g.add(t)}}
    g.add(Object.assign(blok(2,.3,2,0xe2d3a4,0,.15,-S.b*.3),{userData:{type:'erf_speel'}}));
    g.traverse(c=>{if(c.isMesh)gebPicks.push(c)});erfG.add(g);gebLabels.push([new THREE.Vector3(x,3,z),'Speelplek'])}
   // laurierhaag (U-vorm voor het woonhuis), 1,5 m hoog
