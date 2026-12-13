@@ -160,6 +160,7 @@ aside#paneel.dicht{display:none}
         <button data-v="eiken">Grote eiken</button>
         <button data-v="agro" data-s="agro_singel">Agroforestry</button>
         <button data-v="grondwater">Grondwaterputten</button>
+        <button data-v="trekker" data-s="trekker">Meerijden op de trekker</button>
       </div>
       </section>
     </div>
@@ -174,6 +175,7 @@ aside#paneel.dicht{display:none}
         <label><input type="checkbox" id="tVeg" checked> Beplanting</label>
         <label><input type="checkbox" id="tGeb" checked> Gebouwen</label>
         <label><input type="checkbox" id="tAgro" checked> Agroforestry</label>
+        <label><input type="checkbox" id="tTrek" checked> Trekker rijdt rond</label>
         <label><input type="checkbox" id="tAhn"> Hoogtekaart (AHN)</label>
         <label style="padding-left:22px">Overdrijving <select id="sEx"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="5">5×</option><option value="10">10×</option></select></label>
         <div id="ahnStat" style="font-size:12px;color:#666;padding-left:22px">Hoogtekaart laden…</div>
@@ -852,7 +854,25 @@ function placeTrekker(){const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(1416-FOTO.cy)/s,g
   [-1,1].forEach(k=>box(.14,2.2,.1,rood,-.88,1.35,k*.3));box(.14,.14,.74,rood,-.88,2.4,0);box(.14,.16,.74,rood,-.88,.45,0);
   box(.06,.7,.62,M(0x8a1c15),-.95,1.0,0);
   [-1,1].forEach(k=>{box(.06,.55,.1,M(0x3a3a3a),-1.0,.55,k*.26);box(1.15,.05,.1,M(0x3a3a3a),-1.58,.3,k*.26)});
-  g.traverse(c=>{if(c.isMesh){c.userData={type:'trekker'};gebPicks.push(c)}});geb.add(g);gebLabels.push([new THREE.Vector3(x,3.3,z),'Trekker'])}
+  // bestuurder: donkere jas, spijkerbroek, muts (zoals op de foto)
+  {const jas=M(0x3b3836),jeans=M(0x3c5578),huid=M(0xe0b394),muts=M(0x1c1c1e),schoen=M(0x5a4636);
+   box(.24,.52,.4,jas,.02,1.78,0);box(.16,.12,.42,jas,.04,2.05,0);
+   const kop=new THREE.Mesh(new THREE.SphereGeometry(.11,14,10),huid);kop.position.set(.04,2.2,0);g.add(kop);
+   const m=new THREE.Mesh(new THREE.SphereGeometry(.115,14,8,0,Math.PI*2,0,Math.PI/2),muts);m.position.set(.03,2.23,0);g.add(m);
+   [-1,1].forEach(k=>{box(.5,.15,.15,jeans,.36,1.52,k*.11);box(.14,.48,.14,jeans,.6,1.25,k*.12);box(.26,.1,.13,schoen,.66,1.0,k*.12);
+     const arm=box(.5,.11,.11,jas,.33,1.82,k*.2);arm.rotation.z=-.55;box(.08,.08,.08,huid,.58,1.68,k*.13)})}
+  g.traverse(c=>{if(c.isMesh){c.userData={type:'trekker'};gebPicks.push(c)}});g.userData.geenTerrein=1;geb.add(g);
+  const lbl=[new THREE.Vector3(x,3.3,z),'Trekker'];gebLabels.push(lbl);
+  // route over het erf en rond het grote veld (plattegrond-px), gladgemaakt
+  const W2=([px,py])=>new THREE.Vector3((px-FOTO.cx)/s,0,(py-FOTO.cy)/s),curve=new THREE.CatmullRomCurve3([[2336.0, 1424.0], [2160.0, 1344.0], [2032.0, 1296.0], [1920.0, 1152.0], [1888.0, 1040.0], [1987.2, 936.0], [2160.0, 844.8], [2352.0, 792.0], [2560.0, 848.0], [2656.0, 976.0], [2608.0, 1072.0], [2480.0, 1040.0], [2304.0, 1048.0], [2192.0, 1136.0], [2096.0, 1200.0], [2032.0, 1296.0], [2160.0, 1344.0]].map(W2),true,'centripetal');
+  trekker={g,lbl,curve,len:curve.getLength(),u:0,t0:performance.now()}}
+let trekker=null,volgTrekker=false;
+function trekkerStap(){if(!trekker)return;const now=performance.now(),dt=Math.min(.1,(now-trekker.t0)/1000);trekker.t0=now;
+  const T=trekker,aan=document.getElementById('tTrek').checked;if(aan)T.u=(T.u+dt*2.8/T.len)%1;
+  const p=T.curve.getPointAt(T.u),t=T.curve.getTangentAt(T.u),y=dY(p.x,p.z);
+  T.g.position.set(p.x,y,p.z);T.g.rotation.y=Math.atan2(-t.z,t.x);T.lbl[0].set(p.x,y+3.3,p.z);
+  if(volgTrekker){camera.position.set(p.x-t.x*10,y+4.5,p.z-t.z*10);controls.target.set(p.x+t.x*4,y+1.2,p.z+t.z*4)}}
+
 /* ---------- AHN-hoogtekaart (AHN4 DTM 0,5 m, PDOK; plattegrond ingepast op RD via de PDOK-luchtfoto) ---------- */
 const AHN=Object.assign({"nx": 516, "nz": 348, "x0": -405.623, "z0": -342.055, "st": 2.5, "ref": 13.5},{h:null});let terrOn=false,terrEx=3;
 new Promise((ok,nok)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=nok;im.src='ahn.png'}).then(im=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data,H=new Uint16Array(c.width*c.height);for(let i=0;i<H.length;i++)H[i]=d[4*i]<<8|d[4*i+1];AHN.h=H;ahnKlaar()}).catch(()=>{const l=document.getElementById('ahnStat');if(l)l.textContent='Hoogtekaart kon niet geladen worden.'});
@@ -1027,8 +1047,10 @@ let fly=null;
 const W2=v=>v.applyMatrix4(twin.matrixWorld);
 function objView(t,kant,d=24){const g=geb.children.find(c=>c.userData.g&&c.userData.g.t===t),p=g.position,r=g.rotation.y,fx=Math.sin(r)*kant,fz=Math.cos(r)*kant,rx=Math.cos(r),rz=-Math.sin(r);
   return [V(p.x+fx*d+rx*d*.45,d*.4,p.z+fz*d+rz*d*.45),V(p.x,2.5,p.z)]}
-const VIEWS={grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(700-FOTO.cy)/s;return [V(x-150,95,z+210),V(x+10,-3,z-20)]},overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
+const VIEWS={trekker:()=>{document.getElementById('tTrek').checked=true;setTimeout(()=>volgTrekker=true,1300);const p=trekker.g.position;return [V(p.x+12,p.y+6,p.z+12),V(p.x,p.y+1,p.z)]},grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(700-FOTO.cy)/s;return [V(x-150,95,z+210),V(x+10,-3,z-20)]},overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
   eiken:()=>{const s=FOTO.pxm,x=(2475-FOTO.cx)/s,z=(1454-FOTO.cy)/s;return [V(x+45,14,z-35),V(x,9,z)]},agro:()=>{const s=FOTO.pxm,x=(AGRO.ctr[0]-FOTO.cx)/s,z=(AGRO.ctr[1]-FOTO.cy)/s;return [V(x-70,120,z-170),V(x,0,z)]},erfbepl:()=>{const b=bas.position;return [V(b.x+55,60,b.z+70),V(b.x+12,0,b.z-8)]},erf:()=>[V(-150,175,-70),V(-15,0,90)],voorkant:()=>{const b=barnGrp.position,r=barnGrp.rotation.y,fx=Math.sin(r),fz=Math.cos(r);return [V(b.x+fx*42-fz*16,6,b.z+fz*42+fx*16),V(b.x+fx*14,4,b.z+fz*14)]},boerderij:()=>{tInt.checked=true;applyVis();const b=barnGrp.position,r=barnGrp.rotation.y;return [V(b.x+Math.sin(r)*30-Math.cos(r)*12,26,b.z+Math.cos(r)*30+Math.sin(r)*12),V(b.x+Math.sin(r)*6,0,b.z+Math.cos(r)*6)]},bassin:()=>{const b=bas.position;return [V(b.x+27,14,b.z+30),V(b.x,-1,b.z)]}};
+controls.addEventListener('start',()=>volgTrekker=false);
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{volgTrekker=false}));
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===b.dataset.v));
   const [p,t]=VIEWS[b.dataset.v]();fly={p0:camera.position.clone(),t0:controls.target.clone(),p,t,k:0};
   if(b.dataset.open)openTab('kassen');if(b.dataset.s)select(b.dataset.s)});
@@ -1118,8 +1140,8 @@ const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
-  controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
-build();tekenExtra();placeAgro();placeErf();try{placeTrekker()}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+  trekkerStap();controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
+build();tekenExtra();placeAgro();placeErf();try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
 </body>
