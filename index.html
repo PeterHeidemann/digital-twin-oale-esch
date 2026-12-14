@@ -113,6 +113,15 @@ aside#paneel.dicht{display:none}
 #info .x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:transparent;font-size:22px;line-height:1;color:var(--bx);cursor:pointer}
 #tip{position:absolute;display:none;pointer-events:none;background:rgba(101,5,0,.94);color:#fff;font:600 13px Barlow,sans-serif;padding:3px 9px;border-radius:3px;white-space:nowrap;z-index:6;transform:translate(12px,-130%)}
 @media(max-width:900px){aside#paneel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;height:56%;border-radius:10px 10px 0 0}}
+
+#dLijst{margin:10px 0 6px;padding-left:22px;font-size:14px}
+#dLijst li{display:flex;align-items:center;gap:6px;margin:3px 0}
+#dLijst input{width:62px;height:28px;font:14px Barlow,sans-serif;border:1px solid var(--line);border-radius:3px;padding:0 4px}
+#dLijst button{border:0;background:transparent;color:var(--bxt);font-size:18px;cursor:pointer;margin-left:auto}
+.tabs button{padding:8px 6px}
+aside#paneel{width:420px}
+#dStopF{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;height:42px;padding:0 20px;border:0;border-radius:22px;background:var(--bx);color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#dStopF.rec::before{content:"● ";color:#ff6b5b}
 </style>
 </head>
 <body>
@@ -129,6 +138,7 @@ aside#paneel.dicht{display:none}
     <div id="err">De 3D-weergave kon niet laden. Probeer de pagina te verversen of een andere browser.</div>
     <div id="info" role="region" aria-live="polite"></div>
     <div id="tip"></div>
+    <button id="dStopF" hidden>■ Vlucht stoppen</button>
   </div>
   <aside id="paneel">
     <div class="ptop">
@@ -138,6 +148,7 @@ aside#paneel.dicht{display:none}
         <button role="tab" data-tab="zon">Zon</button>
         <button role="tab" data-tab="kassen">Kassen</button>
         <button role="tab" data-tab="bomen">Bomen</button>
+        <button role="tab" data-tab="drone">Drone</button>
         <button role="tab" data-tab="meer">Meer</button>
       </div>
       <button id="paneelDicht" aria-label="Menu sluiten">×</button>
@@ -246,6 +257,24 @@ aside#paneel.dicht{display:none}
       <ul id="bLijst" class="blijst"></ul>
       <textarea id="bTekst" class="btekst" rows="4" readonly aria-label="Lijst met bijgeplaatste bomen"></textarea>
       <small>Bewaard in deze browser. Stuur de gekopieerde lijst naar Claude om de bomen vast in het model op te nemen.</small>
+      </section>
+    </div>
+    <div class="tab" data-tab="drone" hidden>
+      <section>
+        <h2>Droneopname</h2>
+        <p style="margin:0 0 8px">Wijs op de kaart punten aan. De drone vliegt er in een vloeiende lijn langs, op de hoogte die je per punt kiest.</p>
+        <div class="zk"><button id="dPunt" aria-pressed="false">Punten aanwijzen</button><button id="dUndo">Laatste weg</button><button id="dWis">Alles wissen</button><button id="dVb">Voorbeeldvlucht</button></div>
+        <p id="dHint" style="display:none;margin:8px 0 0">Klik op de grond om een punt toe te voegen. Slepen draait nog steeds de camera.</p>
+        <div class="zr"><label for="dH">Hoogte nieuwe punten</label><output id="dHv">40 m</output></div>
+        <input id="dH" type="range" min="5" max="150" step="1" value="40" aria-label="Vlieghoogte nieuwe punten">
+        <div class="zr"><label for="dV">Snelheid</label><output id="dVv">30 km/u</output></div>
+        <input id="dV" type="range" min="5" max="80" step="1" value="30" aria-label="Vliegsnelheid">
+        <div class="bp" style="margin-top:8px"><label for="dKijk">Camera</label><select id="dKijk"><option value="vooruit">Vooruit, schuin omlaag</option><option value="midden">Gericht op het midden van de route</option><option value="opzij">Opzij kijkend (naar links)</option><option value="omlaag">Recht omlaag</option></select></div>
+        <label><input type="checkbox" id="dLus"> Rondvlucht: terug naar het beginpunt</label>
+        <ol id="dLijst"></ol>
+        <div class="zk"><button id="dPlay">▶ Afspelen</button><button id="dRec">● Opnemen als video</button></div>
+        <p id="dInfo" style="margin:8px 0 0;font-size:14px;color:#666"></p>
+        <p id="dDlP" hidden style="margin:6px 0 0"><a id="dDl" download="droneopname-oale-esch.webm">⬇ Video downloaden</a></p>
       </section>
     </div>
     <div class="tab" data-tab="meer" hidden>
@@ -1014,7 +1043,7 @@ document.getElementById('bKopie').onclick=()=>{const txt=extra.map((b,i)=>`${i+1
 function plaatsBoom(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const h=ray.intersectObjects([foto,land,base],false)[0];if(!h)return;const s=FOTO.pxm;
   extra.push({soort:document.getElementById('bSoort').value,px:+(h.point.x*s+FOTO.cx).toFixed(1),py:+(h.point.z*s+FOTO.cy).toFixed(1)});bewaar();tekenExtra()}
-renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(plaatsModus){plaatsBoom(e);return}
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(droneModus){dronePunt(e);return}if(plaatsModus){plaatsBoom(e);return}
   const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
   const hits=ray.intersectObjects(vis,false);const h=hits.find(x=>x.object.userData.type!=='folie')||hits[0];
@@ -1135,12 +1164,60 @@ renderer.domElement.addEventListener('pointermove',e=>{if(tLbl.checked||e.button
   const hits=ray.intersectObjects(vis,false),h=hits.find(x=>x.object.userData.type!=='folie')||hits[0],n=h&&naamVan(h);
   if(n){tip.textContent=n;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.display='block';renderer.domElement.style.cursor='pointer'}else{tip.style.display='none';renderer.domElement.style.cursor=''}});
 renderer.domElement.addEventListener('pointerleave',()=>tip.style.display='none');
+
+/* ---------- droneopname: route aanwijzen, afspelen en opnemen ---------- */
+let droneModus=false,dronePts=[],drone=null,rec=null;const droneG=new THREE.Group();scene.add(droneG);
+try{dronePts=JSON.parse(localStorage.getItem('oe-drone')||'[]')}catch(e){}
+const $d=id=>document.getElementById(id);
+const dPx=p=>[(p.px-FOTO.cx)/FOTO.pxm,(p.py-FOTO.cy)/FOTO.pxm];
+function droneBewaar(){try{localStorage.setItem('oe-drone',JSON.stringify(dronePts))}catch(e){}}
+function droneCurve(){if(dronePts.length<2)return null;const v=dronePts.map(p=>{const [x,z]=dPx(p);return new THREE.Vector3(x,dY(x,z)+p.h,z)});
+  return new THREE.CatmullRomCurve3(v,$d('dLus').checked&&v.length>2,'centripetal',.5)}
+function droneTeken(){droneG.children.slice().forEach(o=>{droneG.remove(o);o.geometry&&o.geometry.dispose()});
+  const bol=new THREE.MeshBasicMaterial({color:0xff9933}),paal=new THREE.LineBasicMaterial({color:0xff9933,transparent:true,opacity:.6});
+  dronePts.forEach((p,i)=>{const [x,z]=dPx(p),g=dY(x,z),m=new THREE.Mesh(new THREE.SphereGeometry(i?1.1:1.6,14,10),i?bol:new THREE.MeshBasicMaterial({color:0x650500}));m.position.set(x,g+p.h,z);droneG.add(m);
+    droneG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,g,z),new THREE.Vector3(x,g+p.h,z)]),paal))});
+  const c=droneCurve();if(c){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getSpacedPoints(400)),new THREE.LineBasicMaterial({color:0xff9933}));droneG.add(l)}
+  const L=$d('dLijst');L.innerHTML='';dronePts.forEach((p,i)=>{const li=document.createElement('li');li.innerHTML='Punt '+(i+1)+' · hoogte <input type="number" min="2" max="300" value="'+p.h+'" aria-label="Hoogte punt '+(i+1)+' in meter"> m <button aria-label="Punt '+(i+1)+' verwijderen">×</button>';
+    li.querySelector('input').onchange=e=>{p.h=Math.max(2,Math.min(300,+e.target.value||p.h));droneBewaar();droneTeken()};li.querySelector('button').onclick=()=>{dronePts.splice(i,1);droneBewaar();droneTeken()};L.appendChild(li)});
+  const v=+$d('dV').value/3.6;$d('dInfo').textContent=c?'Route '+Math.round(c.getLength())+' m · vliegtijd ± '+Math.round(c.getLength()/v)+' s':dronePts.length?'Nog minstens één punt nodig.':'Nog geen route. Kies "Punten aanwijzen" of de voorbeeldvlucht.'}
+function dronePunt(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const h=ray.intersectObjects([foto,land,base],false)[0];if(!h)return;const s=FOTO.pxm;dronePts.push({px:+(h.point.x*s+FOTO.cx).toFixed(1),py:+(h.point.z*s+FOTO.cy).toFixed(1),h:+$d('dH').value});droneBewaar();droneTeken()}
+function zetDroneModus(on){droneModus=on;if(on&&plaatsModus)bMode.click();$d('dPunt').setAttribute('aria-pressed',on);$d('dPunt').textContent=on?'Klaar met aanwijzen':'Punten aanwijzen';$d('dHint').style.display=on?'block':'none';renderer.domElement.style.cursor=on?'crosshair':''}
+$d('dPunt').onclick=()=>zetDroneModus(!droneModus);
+$d('dUndo').onclick=()=>{dronePts.pop();droneBewaar();droneTeken()};
+$d('dWis').onclick=()=>{dronePts=[];droneBewaar();droneTeken()};
+$d('dVb').onclick=()=>{dronePts=[[2650,1750,25],[2350,1600,30],[2050,1350,45],[1700,1150,60],[1900,800,70],[2300,700,60],[2600,1000,45],[2480,1300,30]].map(([px,py,h])=>({px,py,h}));$d('dLus').checked=true;$d('dKijk').value='vooruit';droneBewaar();droneTeken()};
+$d('dH').oninput=e=>$d('dHv').textContent=e.target.value+' m';
+$d('dV').oninput=e=>{$d('dVv').textContent=e.target.value+' km/u';droneTeken()};
+$d('dLus').onchange=droneTeken;
+function droneStop(){if(!drone)return;drone=null;$d('dStopF').hidden=true;if(drone===null&&window._pnl)zetPaneel(true);controls.enabled=true;droneG.visible=true;$d('dPlay').textContent='▶ Afspelen';$d('dRec').textContent='● Opnemen als video';if(rec&&rec.state!=='inactive')rec.stop()}
+function droneStart(opnemen){const c=droneCurve();if(!c){$d('dInfo').textContent='Wijs eerst minstens twee punten aan.';return}
+  zetDroneModus(false);volgTrekker=false;fly=null;controls.enabled=false;droneG.visible=false;window._pnl=!paneel.classList.contains('dicht');zetPaneel(false);$d('dStopF').hidden=false;$d('dStopF').className=opnemen?'rec':'';$d('dStopF').textContent=opnemen?'Opname stoppen':'■ Vlucht stoppen';
+  const pts=c.getSpacedPoints(60),mid=pts.reduce((a,p)=>a.add(p),new THREE.Vector3()).divideScalar(pts.length);mid.y=dY(mid.x,mid.z);
+  drone={c,len:c.getLength(),u:0,t0:performance.now(),mid,doel:null};$d('dPlay').textContent='■ Stoppen';
+  if(opnemen){const st=renderer.domElement.captureStream(30),types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'],mt=types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+    if(!mt){$d('dInfo').textContent='Deze browser kan het beeld niet opnemen; de vlucht wordt alleen afgespeeld.'}else{const stukken=[];rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:8e6});
+      rec.ondataavailable=e=>e.data.size&&stukken.push(e.data);rec.onstop=()=>{const b=new Blob(stukken,{type:mt}),a=$d('dDl');a.href=URL.createObjectURL(b);a.download='droneopname-oale-esch.'+(mt.includes('mp4')?'mp4':'webm');$d('dDlP').hidden=false;$d('dInfo').textContent='Opname klaar ('+(b.size/1e6).toFixed(1)+' MB).';try{a.click()}catch(e){}};
+      rec.start(500);$d('dRec').textContent='■ Opname stoppen'}}}
+$d('dStopF').onclick=droneStop;
+$d('dPlay').onclick=()=>drone?droneStop():droneStart(false);
+$d('dRec').onclick=()=>drone?droneStop():droneStart(true);
+function droneStap(){if(!drone)return;const now=performance.now(),dt=Math.min(.1,(now-drone.t0)/1000);drone.t0=now;
+  drone.u+=dt*(+$d('dV').value/3.6)/drone.len;if(drone.u>=1){droneStop();return}
+  const c=drone.c,p=c.getPointAt(drone.u),t=c.getTangentAt(drone.u),m=$d('dKijk').value,hgt=Math.max(4,p.y-dY(p.x,p.z));let d;
+  if(m==='midden')d=drone.mid.clone();
+  else if(m==='omlaag')d=new THREE.Vector3(p.x+t.x*.5,p.y-50,p.z+t.z*.5);
+  else if(m==='opzij'){const zx=t.z,zz=-t.x;d=new THREE.Vector3(p.x+zx*hgt*1.4,dY(p.x,p.z),p.z+zz*hgt*1.4)}
+  else d=new THREE.Vector3(p.x+t.x*hgt*1.6,p.y-hgt*.9,p.z+t.z*hgt*1.6);
+  drone.doel=drone.doel?drone.doel.lerp(d,Math.min(1,dt*3)):d;camera.position.copy(p);controls.target.copy(drone.doel);camera.lookAt(drone.doel)}
+droneTeken();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
-  trekkerStap();controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
+  trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
 build();tekenExtra();placeAgro();placeErf();try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
