@@ -274,7 +274,7 @@ aside#paneel{width:420px}
         <ol id="dLijst"></ol>
         <div class="zk"><button id="dPlay">▶ Afspelen</button><button id="dRec">● Opnemen als video</button></div>
         <p id="dInfo" style="margin:8px 0 0;font-size:14px;color:#666"></p>
-        <p id="dDlP" hidden style="margin:6px 0 0"><a id="dDl" download="droneopname-oale-esch.webm">⬇ Video downloaden</a></p>
+        <div id="dDlP" class="zk" hidden><button id="dDl">⬇ Video bewaren</button></div>
       </section>
     </div>
     <div class="tab" data-tab="meer" hidden>
@@ -1198,9 +1198,16 @@ function droneStart(opnemen){const c=droneCurve();if(!c){$d('dInfo').textContent
   drone={c,len:c.getLength(),u:0,t0:performance.now(),mid,doel:null};$d('dPlay').textContent='■ Stoppen';
   if(opnemen){const st=renderer.domElement.captureStream(30),types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'],mt=types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
     if(!mt){$d('dInfo').textContent='Deze browser kan het beeld niet opnemen; de vlucht wordt alleen afgespeeld.'}else{const stukken=[];rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:8e6});
-      rec.ondataavailable=e=>e.data.size&&stukken.push(e.data);rec.onstop=()=>{const b=new Blob(stukken,{type:mt}),a=$d('dDl');a.href=URL.createObjectURL(b);a.download='droneopname-oale-esch.'+(mt.includes('mp4')?'mp4':'webm');$d('dDlP').hidden=false;$d('dInfo').textContent='Opname klaar ('+(b.size/1e6).toFixed(1)+' MB).';try{a.click()}catch(e){}};
+      rec.ondataavailable=e=>e.data.size&&stukken.push(e.data);rec.onstop=()=>{droneVideo={blob:new Blob(stukken,{type:mt}),naam:'droneopname-oale-esch.'+(mt.includes('mp4')?'mp4':'webm')};$d('dDlP').hidden=false;$d('dInfo').textContent='Opname klaar ('+(droneVideo.blob.size/1e6).toFixed(1)+' MB). Klik op Video bewaren.'};
       rec.start(500);$d('dRec').textContent='■ Opname stoppen'}}}
 $d('dStopF').onclick=droneStop;
+let droneVideo=null;
+$d('dDl').onclick=async()=>{if(!droneVideo)return;const info=$d('dInfo');
+  if(window.claude&&claude.use){const dl=await claude.use('downloads');
+    if(!dl){info.textContent='Opslaan kan in deze weergave niet.';return}
+    try{await dl.save({filename:droneVideo.naam,data:droneVideo.blob});info.textContent='Video bewaard.'}
+    catch(e){info.textContent=e&&e.code==='declined'?'Niet bewaard.':e&&e.code==='rate_limited'?'Even wachten en opnieuw proberen.':'Opslaan lukte niet ('+(e&&e.code||'fout')+').'}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(droneVideo.blob);a.download=droneVideo.naam;document.body.appendChild(a);a.click();a.remove()}};
 $d('dPlay').onclick=()=>drone?droneStop():droneStart(false);
 $d('dRec').onclick=()=>drone?droneStop():droneStart(true);
 function droneStap(){if(!drone)return;const now=performance.now(),dt=Math.min(.1,(now-drone.t0)/1000);drone.t0=now;
