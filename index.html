@@ -178,7 +178,7 @@ aside#paneel{width:420px}
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="plek" aria-selected="true">Plekken</button>
         <button role="tab" data-tab="weer">Weergave</button>
-        <button role="tab" data-tab="zon">Zon</button>
+        <button role="tab" data-tab="zon">Zon &amp; seizoen</button>
         <button role="tab" data-tab="kassen">Kassen</button>
         <button role="tab" data-tab="bomen">Bomen</button>
         <button role="tab" data-tab="teken">Tekenen</button>
@@ -233,9 +233,10 @@ aside#paneel{width:420px}
     </div>
     <div class="tab" data-tab="zon" hidden>
       <section>
-        <h2>Zon &amp; tijd</h2>
+        <h2>Zon, tijd &amp; seizoen</h2>
       <div class="zr"><label for="zDag">Datum</label><output id="zDagL"></output></div>
       <input id="zDag" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
+      <div class="zk" id="zSz" style="margin-bottom:6px"><button data-d="15">Winter</button><button data-d="112">Lente</button><button data-d="196">Zomer</button><button data-d="306">Herfst</button><button id="zJaar">▶ Jaar afspelen</button></div>
       <div class="zr"><label for="zUur">Tijd</label><output id="zUurL"></output></div>
       <input id="zUur" type="range" min="0" max="24" step="0.0833" aria-label="Tijd van de dag">
       <div class="zk">
@@ -694,7 +695,42 @@ VEG.t=VEG.t.concat(LANDVEG.t);
 const veg=new THREE.Group();scene.add(veg);
 const crownG=new THREE.IcosahedronGeometry(1,1),trunkG=new THREE.CylinderGeometry(.18,.28,1,7);trunkG.translate(0,.5,0);
 const shrubG=new THREE.IcosahedronGeometry(1,1);
-const crownM=new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),trunkM=new THREE.MeshStandardMaterial({color:0x4a3a2c,roughness:1}),shrubM=new THREE.MeshStandardMaterial({roughness:1,flatShading:true});
+/* seizoen: blad (0-1), lente- en herfstkleur en bloesem volgen de datum; per boom iets verschillend in tijd en tint */
+const SEIZ={doy:200,u:{uBlad:{value:1},uLente:{value:0},uHerfst:{value:0},uBloei:{value:0}},planten:[],bloemen:[]};
+function seizM(m,fruit){m.side=THREE.DoubleSide;m.onBeforeCompile=s=>{Object.assign(s.uniforms,SEIZ.u);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLP;varying float vBm;').replace('#include <begin_vertex>',`#include <begin_vertex>
+      vLP=position;
+      #ifdef USE_INSTANCING
+        vec2 bq=floor((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz*.5);
+      #else
+        vec2 bq=floor((modelMatrix*vec4(0.,0.,0.,1.)).xz*.5);
+      #endif
+      vBm=fract(sin(dot(bq,vec2(12.9898,78.233)))*43758.5453);`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vLP;varying float vBm;uniform float uBlad,uLente,uHerfst,uBloei;
+      float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}`).replace('#include <color_fragment>',`#include <color_fragment>
+      {float L=dot(diffuseColor.rgb,vec3(.3,.59,.11)),bl=clamp(uBlad*1.45-vBm*.45,0.,1.),v=h3(floor(vLP*vec3(15.,13.,15.))+vBm*9.);
+      vec3 zomer=mix(diffuseColor.rgb,vec3(.74,1.16,.52)*L,.8),lente=vec3(.98,1.32,.42)*L*1.12;
+      vec3 herfst=vBm<.4?vec3(.56,.35,.16):vBm<.75?vec3(.66,.53,.19):vec3(.52,.30,.15);herfst*=.66+.8*L+.24*v;
+      vec3 k=mix(mix(zomer,lente,uLente),herfst,clamp(uHerfst*1.6-vBm*.6-(1.-v)*.15,0.,1.));
+      ${fruit?'float bo=uBloei*step(v,.6*uBloei+.02);k=mix(k,vec3(.97,.90,.92),bo);bl=max(bl,uBloei*.8);':''}
+      if(bl<.99&&v>bl-.01){vec3 q=vLP*vec3(27.,12.,27.);float t=h3(floor(q)+3.);if(t>.1)discard;k=vec3(.33,.27,.22)*(.8+t*2.);}
+      diffuseColor.rgb=k;}`)};m.customProgramCacheKey=()=>'seiz'+(fruit?1:0);return m}
+const _bm={};function bladM(c,fruit){const k=c+(fruit?'f':'');return _bm[k]||(_bm[k]=seizM(new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}),fruit))}
+// kale takken in een eenheidsbol; deelt de plaatsing van de kroon
+const takM=new THREE.MeshStandardMaterial({color:0x54463a,roughness:1}),takG=(()=>{const P=[],I=[],Q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),D=new THREE.Vector3();let q=99;const rn=()=>(q=(q*16807)%2147483647)/2147483647;
+  const tak=(a,b,ra,rb)=>{D.subVectors(b,a).normalize();Q.setFromUnitVectors(Y,D);const n=P.length/3;[[a,ra],[b,rb]].forEach(([p,r])=>{for(let i=0;i<3;i++){const v=new THREE.Vector3(Math.cos(i*2.094)*r,0,Math.sin(i*2.094)*r).applyQuaternion(Q).add(p);P.push(v.x,v.y,v.z)}});for(let i=0;i<3;i++){const j=(i+1)%3;I.push(n+i,n+3+i,n+j,n+j,n+3+i,n+3+j)}};
+  const V=(a,e,r)=>new THREE.Vector3(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r),voet=new THREE.Vector3(0,-1.1,0),hart=new THREE.Vector3(.03,.1,-.02);tak(voet,hart,.075,.04);tak(hart,new THREE.Vector3(-.05,.93,.06),.04,.008);
+  for(let i=0;i<6;i++){const a=i*1.047+rn()*.5,e=-.15+rn()*.9,st=new THREE.Vector3().lerpVectors(voet,hart,.3+.11*i),k=V(a,e,.56);tak(st,k,.042,.022);for(let j=0;j<4;j++)tak(k.clone().lerp(st,rn()*.45),V(a+(rn()-.5)*1.5,Math.min(1.4,e+(rn()-.25)*.95),.88+rn()*.12),.016,.004)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);return g})();
+function voegTakken(){[veg,agroG,erfG,extraG].forEach(G=>G.traverse(o=>{if(!o.isMesh||(o.geometry!==crownG&&o.geometry!==shrubG)||o.userData.tak)return;let t;if(o.isInstancedMesh){t=new THREE.InstancedMesh(takG,takM,o.count);t.instanceMatrix=o.instanceMatrix}else t=new THREE.Mesh(takG,takM);
+    t.userData.geenTerrein=1;t.raycast=()=>{};t.castShadow=true;o.userData.tak=t}));
+  [veg,agroG,erfG,extraG].forEach(G=>{const L=[];G.traverse(o=>{if(o.userData.tak)L.push(o)});L.forEach(o=>{if(!o.userData.tak.parent)o.add(o.userData.tak);o.castShadow=SEIZ.u.uBlad.value>.3;o.userData.tak.visible=SEIZ.u.uBlad.value<.97})})}
+const _st=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+function zetSeizoen(d){SEIZ.doy=d;const u=SEIZ.u;u.uBlad.value=_st(94,132,d)*(1-_st(296,344,d));u.uLente.value=1-_st(125,168,d);u.uHerfst.value=_st(264,302,d);u.uBloei.value=_st(98,108,d)*(1-_st(120,132,d));
+  const groen=_st(85,130,d)*(1-_st(275,325,d));SEIZ.planten.forEach(([m,z,w])=>m.color.setHex(w).lerp(new THREE.Color(z),groen));SEIZ.bloemen.forEach(([o,a,b])=>o.visible=d>=a&&d<=b);voegTakken()}
+const seizNaam=d=>d<80||d>=355?'winter':d<172?'lente':d<266?'zomer':'herfst';
+const crownM=seizM(new THREE.MeshStandardMaterial({roughness:1,flatShading:true})),fruitM=seizM(new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),true),trunkM=new THREE.MeshStandardMaterial({color:0x4a3a2c,roughness:1}),shrubM=seizM(new THREE.MeshStandardMaterial({roughness:1,flatShading:true}));
 const EC=[0x7d6a3c,0x8c6d3a,0x6f5f36],isEik=(px,py,r)=>r>=3.7&&(px-2475)**2+(py-1454)**2<260**2;
 const TC=[0x4d6a43,0x5a7748,0x45603d,0x667d45,0x7a7340],SC=[0x6f9a4a,0x7fae55,0x5f8a40];
 let vegMeshes=[];
@@ -711,7 +747,7 @@ function placeVeg(){
   VEG.s.forEach(([px,py],i)=>{const rnd=((px*31+py*17)%100)/100;O.position.set((px-FOTO.cx)/s,.72,(py-FOTO.cy)/s);O.rotation.set(0,rnd*6,0);O.scale.set(.95+.2*rnd,.78,.95+.2*(1-rnd));O.updateMatrix();
     shrubs.setMatrixAt(i,O.matrix);shrubs.setColorAt(i,c.setHex(SC[i%SC.length]))});
   // boomgaard: oude (groot) en jonge (± 2,5 m) fruitbomen
-  const FC=[0x5f7d3e,0x6f8c45,0x55703a],fc=new THREE.InstancedMesh(crownG,crownM,VEG.f.length*2),ft=new THREE.InstancedMesh(trunkG,trunkM,VEG.f.length);
+  const FC=[0x5f7d3e,0x6f8c45,0x55703a],fc=new THREE.InstancedMesh(crownG,fruitM,VEG.f.length*2),ft=new THREE.InstancedMesh(trunkG,trunkM,VEG.f.length);
   VEG.f.forEach(([px,py,oud],i)=>{const x=(px-FOTO.cx)/s,z=(py-FOTO.cy)/s,rnd=((px*7+py*3)%100)/100;
     const h=oud?7.5:2.5,r=oud?3.4:.75,st=oud?1.8:1.1;
     O.rotation.set(0,rnd*6,0);O.position.set(x,0,z);O.scale.set(oud?1.5:.5,st,oud?1.5:.5);O.updateMatrix();ft.setMatrixAt(i,O.matrix);
@@ -1040,7 +1076,7 @@ const wadiY=f=>{if(f>=1)return 0;for(let i=1;i<wadiProf.length;i++){const [a,ya]
 function polGeo(n,h,w,uit,zaad){let q=zaad;const rn=()=>(q=(q*16807)%2147483647)/2147483647,P=[];for(let i=0;i<n;i++){const a=rn()*6.283,l=h*(.65+rn()*.35),o=uit*(.35+rn()*.65),b=.05*rn(),ca=Math.cos(a),sa=Math.sin(a),px=-sa*w/2,pz=ca*w/2,A=[ca*b,0,sa*b],M=[ca*(b+o*.3),l*.6,sa*(b+o*.3)],T=[ca*(b+o),l,sa*(b+o)];
     P.push(A[0]-px,A[1],A[2]-pz,A[0]+px,A[1],A[2]+pz,M[0]+px*.8,M[1],M[2]+pz*.8, A[0]-px,A[1],A[2]-pz,M[0]+px*.8,M[1],M[2]+pz*.8,M[0]-px*.8,M[1],M[2]-pz*.8, M[0]-px*.8,M[1],M[2]-pz*.8,M[0]+px*.8,M[1],M[2]+pz*.8,T[0],T[1],T[2])}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((v,i)=>i%3===1?1:0),3));return g}
-function placeWadi(){wadiG.children.slice().forEach(o=>{wadiG.remove(o);o.geometry.dispose();const i=gebPicks.indexOf(o);if(i>=0)gebPicks.splice(i,1)});
+function placeWadi(){SEIZ.planten=[];SEIZ.bloemen=[];wadiG.children.slice().forEach(o=>{wadiG.remove(o);o.geometry.dispose();const i=gebPicks.indexOf(o);if(i>=0)gebPicks.splice(i,1)});
   const {N,at,m}=wadiPt;let q=4711;const rn=()=>(q=(q*16807)%2147483647)/2147483647,add=(o,ro=-3)=>{o.renderOrder=ro;o.userData={type:'wadi',geenTerrein:1};o.receiveShadow=true;wadiG.add(o);if(ro===-3)gebPicks.push(o);return o};
   // kom: gras aan de rand, vochtig groen op het talud, donkere bodem
   {const P=[],K=[],I=[],ring=[[1.06,.015],[1.01,.07],...wadiProf],kl=[0x9db465,0x98b262,0x94b25e,0x86a654,0x6c8b45,0x5d763d,0x50603a,0x463f2c,0x3c3426,0x3c3426].map(c=>new THREE.Color(c));ring.forEach(([f,y],j)=>{for(let i=0;i<N;i++){const [x,z]=at(i/N,f*(j>2&&j<8?1+(rn()-.5)*.03:1));P.push(x,dY(x,z)+y,z);const k=kl[j],v=.92+rn()*.16;K.push(k.r*v,k.g*v,k.b*v)}});
@@ -1053,14 +1089,14 @@ function placeWadi(){wadiG.children.slice().forEach(o=>{wadiG.remove(o);o.geomet
   // beplanting per vochtzone; f = 0 (midden) tot 1 (rand)
   const M=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85,side:THREE.DoubleSide}),d=new THREE.Object3D(),
     zone=(n,f0,f1)=>{const L=[];for(let i=0,t=0;L.length<n&&t<n*30;t++){const u=rn(),f=f0+(f1-f0)*Math.sqrt(rn()),[x,z]=at(u,f);if(L.some(p=>Math.hypot(p[0]-x,p[2]-z)<.2))continue;L.push([x,dY(x,z)+wadiY(f),z,.8+rn()*.4,rn()*6.283,rn()])}return L},
-    zet=(L,geo,mat,dy=0,k=1)=>{const o=new THREE.InstancedMesh(geo,mat,L.length);L.forEach(([x,y,z,s,a,v],i)=>{d.position.set(x,y+dy*s,z);d.rotation.set(0,a,0);d.scale.set(s*k,s,s*k);d.updateMatrix();o.setMatrixAt(i,d.matrix);o.setColorAt(i,new THREE.Color().setScalar(.82+v*.3))});o.castShadow=true;o.frustumCulled=false;add(o)};
+    zet=(L,geo,mat,dy=0,k=1)=>{const o=new THREE.InstancedMesh(geo,mat,L.length);L.forEach(([x,y,z,s,a,v],i)=>{d.position.set(x,y+dy*s,z);d.rotation.set(0,a,0);d.scale.set(s*k,s,s*k);d.updateMatrix();o.setMatrixAt(i,d.matrix);o.setColorAt(i,new THREE.Color().setScalar(.82+v*.3))});o.castShadow=true;o.frustumCulled=false;add(o);return o},pl=(z,w)=>{const m=M(z);SEIZ.planten.push([m,z,w]);return m},bl=(o,a,b)=>SEIZ.bloemen.push([o,a,b]);
   const lis=zone(26,.12,.5),iris=zone(34,.38,.6),pit=zone(70,.5,.86),kat=zone(42,.56,.84),dot=zone(40,.48,.68),gras=zone(150,.86,1.04);
-  zet(lis,polGeo(12,1.75,.05,.45,11),M(0x7ba35a));zet(lis,new THREE.CylinderGeometry(.012,.014,1.9,5),M(0x7a8b4a),.95);zet(lis,new THREE.CylinderGeometry(.04,.04,.24,8),M(0x5a3318),1.82);
-  zet(iris,polGeo(11,.95,.055,.3,23),M(0x74ad5a));zet(iris.filter((_,i)=>i%2),new THREE.IcosahedronGeometry(.075,0),M(0xf2cf1d),.98);
-  zet(pit,polGeo(22,.62,.018,.42,37),M(0x668f52));
-  zet(kat,polGeo(8,.6,.045,.22,41),M(0x739c57));zet(kat,new THREE.ConeGeometry(.05,.5,6),M(0xa63d92),.86);
-  zet(dot,new THREE.IcosahedronGeometry(.15,1),M(0x5da34a),.06);zet(dot,new THREE.IcosahedronGeometry(.045,0),M(0xf5d320),.22);
-  zet(gras,polGeo(14,.34,.02,.25,53),M(0xa3c268))}
+  zet(lis,polGeo(12,1.75,.05,.45,11),pl(0x7ba35a,0xb59c66));zet(lis,new THREE.CylinderGeometry(.012,.014,1.9,5),pl(0x7a8b4a,0xa08a5c),.95);zet(lis,new THREE.CylinderGeometry(.04,.04,.24,8),M(0x5a3318),1.82);
+  zet(iris,polGeo(11,.95,.055,.3,23),pl(0x74ad5a,0x9b8a58));bl(zet(iris.filter((_,i)=>i%2),new THREE.IcosahedronGeometry(.075,0),M(0xf2cf1d),.98),135,190);
+  zet(pit,polGeo(22,.62,.018,.42,37),pl(0x668f52,0x6f7a4c));
+  zet(kat,polGeo(8,.6,.045,.22,41),pl(0x739c57,0x8a6f4c));bl(zet(kat,new THREE.ConeGeometry(.05,.5,6),M(0xa63d92),.86),165,262);
+  bl(zet(dot,new THREE.IcosahedronGeometry(.15,1),M(0x5da34a),.06),75,300);bl(zet(dot,new THREE.IcosahedronGeometry(.045,0),M(0xf5d320),.22),85,150);
+  zet(gras,polGeo(14,.34,.02,.25,53),pl(0xa3c268,0xa8a56a));zetSeizoen(SEIZ.doy)}
 /* ---------- trekker Deutz-Fahr 4070E met hefmast, op de bestrating achter de boerderij ---------- */
 function placeTrekker(){const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(1416-FOTO.cy)/s,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-210,227)+Math.PI;
   const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}),groen=M(0x4fc73d),zwart=M(0x1d1f1e),grijs=M(0xb9bcbd),rood=M(0xd4261c),band=M(0x232322),
@@ -1195,7 +1231,7 @@ function placeAgro(){
   AGRO.percelen.forEach(pc=>{const [type,str,kl]=AGROTYPE[pc.naam];const mat=str?new THREE.MeshStandardMaterial({map:streepTex(...str),roughness:1,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color:kl,roughness:1,side:THREE.DoubleSide});
     vlak(pc.poly,mat,type,.05);const [x,z]=W(...pc.c);agroLabels.push([new THREE.Vector3(x,3,z),pc.naam.replace(/ \d$/,'')+' · '+fmt(pc.opp,0)+' m²'])});
   AGRO.singels.forEach(sg=>vlak(sg,new THREE.MeshStandardMaterial({color:0x5b6e3a,roughness:1,side:THREE.DoubleSide}),'agro_singel',.07));
-  const inst=(lijst,type,fn,kleuren,metStam)=>{if(!lijst.length)return;const kr=new THREE.InstancedMesh(crownG,crownM,lijst.length),st=metStam?new THREE.InstancedMesh(trunkG,trunkM,lijst.length):null;
+  const inst=(lijst,type,fn,kleuren,metStam)=>{if(!lijst.length)return;const kr=new THREE.InstancedMesh(crownG,type==='agro_pruim'?fruitM:crownM,lijst.length),st=metStam?new THREE.InstancedMesh(trunkG,trunkM,lijst.length):null;
     lijst.forEach((p,i)=>{const [x,z]=W(p[0],p[1]),{h,r,th}=fn(p,i);O.rotation.set(0,i*1.7,0);
       if(st){O.position.set(x,0,z);O.scale.set(th,h*.55,th);O.updateMatrix();st.setMatrixAt(i,O.matrix)}
       O.position.set(x,h-r*.85,z);O.scale.set(r,r*.85,r);O.updateMatrix();kr.setMatrixAt(i,O.matrix);kr.setColorAt(i,col.setHex(kleuren[i%kleuren.length]))});
@@ -1228,8 +1264,8 @@ function tekenExtra(){
   extraG.children.slice().forEach(o=>{extraG.remove(o);o.traverse(c=>{const i=gebPicks.indexOf(c);if(i>=0)gebPicks.splice(i,1)})});
   const s=FOTO.pxm;[...VAST.map(v=>({soort:v[0],px:v[1],py:v[2],vast:true})),...extra].forEach((b,idx)=>{const S=SOORTEN[b.soort]||SOORTEN.boom,g=new THREE.Group(),x=(b.px-FOTO.cx)/s,z=(b.py-FOTO.cy)/s;
     if(b.soort!=='struik'){const t=new THREE.Mesh(trunkG,trunkM);t.scale.set(b.soort==='eik'?2.2:b.soort==='fruit'?.5:1,S.h*(b.soort==='eik'?.62:.5),b.soort==='eik'?2.2:b.soort==='fruit'?.5:1);g.add(t)}
-    const c1=new THREE.Mesh(crownG,flatM(S.c[0]));c1.position.y=b.soort==='struik'?.72:S.h-S.r*.95;c1.scale.set(S.r,S.r*(b.soort==='struik'?.8:.9),S.r);g.add(c1);
-    if(b.soort!=='struik'){const c2=new THREE.Mesh(crownG,flatM(S.c[1]));c2.position.set(S.r*.2,S.h-S.r*1.5,-S.r*.15);c2.scale.set(S.r*.8,S.r*.6,S.r*.8);g.add(c2)}
+    const c1=new THREE.Mesh(crownG,bladM(S.c[0],b.soort==='fruit'));c1.position.y=b.soort==='struik'?.72:S.h-S.r*.95;c1.scale.set(S.r,S.r*(b.soort==='struik'?.8:.9),S.r);g.add(c1);
+    if(b.soort!=='struik'){const c2=new THREE.Mesh(crownG,bladM(S.c[1],b.soort==='fruit'));c2.position.set(S.r*.2,S.h-S.r*1.5,-S.r*.15);c2.scale.set(S.r*.8,S.r*.6,S.r*.8);g.add(c2)}
     g.position.set(x,0,z);g.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;c.userData={type:'extra',idx:b.vast?-1:extra.indexOf(b),b};gebPicks.push(c)}});extraG.add(g)});
   document.getElementById('bLijst').innerHTML=extra.length?extra.map((b,i)=>`<li><span>${i+1}. ${(SOORTEN[b.soort]||SOORTEN.boom).n}</span><button data-del="${i}" aria-label="Verwijder boom ${i+1}">×</button></li>`).join(''):'<li class="leeg">Nog geen bomen bijgeplaatst.</li>';
   document.getElementById('bAantal').textContent=extra.length}
@@ -1314,16 +1350,16 @@ function zetZon(){
   const dir=new THREE.Vector3().addScaledVector(OOST,Math.sin(az)*Math.cos(el)).addScaledVector(NOORD,Math.cos(az)*Math.cos(el));dir.y=Math.sin(el);
   sun.position.copy(dir).multiplyScalar(260);sun.target.position.set(0,0,0);
   const dag=Math.max(0,Math.min(1,(p.el+6)/14)),boven=Math.max(0,Math.min(1,p.el/12));
-  sun.intensity=.95*boven;sun.color.copy(mix(0xff8a3d,0xfff0d8,p.el/35));
-  if(hemi){hemi.intensity=.12+.5*dag;hemi.color.copy(mix(0x2a3550,0xdcecff,dag))}
+  const hg=Math.max(0,Math.sin(el))**2;sun.intensity=.95*boven*(1-.42*hg);sun.color.copy(mix(0xff8a3d,0xfff0d8,p.el/35));
+  if(hemi){hemi.intensity=.12+.5*dag-.13*hg;hemi.color.copy(mix(0x2a3550,0xdcecff,dag))}
   const sch=p.el>-6&&p.el<8?1-Math.abs(p.el-1)/7:0,top=mix(0x0b1328,0x2f7fd6,dag),bot=mix(0x1a2340,0xd9ecf7,dag).lerp(new THREE.Color(0xf0a060),Math.max(0,sch)*.7);
   const x=skyC.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#'+top.getHexString());gr.addColorStop(.62,'#'+top.clone().lerp(bot,.55).getHexString());gr.addColorStop(1,'#'+bot.getHexString());
   x.fillStyle=gr;x.fillRect(0,0,2,256);skyT.needsUpdate=true;scene.fog.color.copy(bot);
   // zonsopkomst/-ondergang voor deze dag
   let op=null,onder=null,prev=null,max=-90;for(let u=0;u<=24;u+=1/12){const e=zonPos(lokaalNaarUTC(doy,u)).el;max=Math.max(max,e);if(prev!==null){if(prev<-.833&&e>=-.833)op=u;if(prev>=-.833&&e<-.833)onder=u}prev=e}
-  document.getElementById('zDagL').textContent=fmtDag(doy);document.getElementById('zUurL').textContent=fmtTijd(uur)+(isZomertijd(doy)?' (zomertijd)':' (wintertijd)');
+  document.getElementById('zDagL').textContent=fmtDag(doy)+' · '+seizNaam(doy);document.getElementById('zUurL').textContent=fmtTijd(uur)+(isZomertijd(doy)?' (zomertijd)':' (wintertijd)');
   document.getElementById('zInfo').innerHTML=`<div><b>${p.el>0?fmt(p.el,0)+'°':'onder'}</b><span>zonnehoogte${p.el>0?' · '+wind(p.az)+' ('+fmt(p.az,0)+'°)':''}</span></div><div><b>${fmt(max,0)}°</b><span>hoogste stand vandaag</span></div><div><b>${op!==null?fmtTijd(op):'–'}</b><span>zon op</span></div><div><b>${onder!==null?fmtTijd(onder):'–'}</b><span>zon onder</span></div>`;
-  zonAz=p.az;zonEl=p.el}
+  zonAz=p.az;zonEl=p.el;zetSeizoen(doy)}
 let zonAz=180,zonEl=30,spelen=null;
 zDag.addEventListener('input',zetZon);zUur.addEventListener('input',zetZon);
 const zetNu=()=>{const n=new Date(),doy=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,1))/864e5)+1;
@@ -1332,7 +1368,10 @@ const zetNu=()=>{const n=new Date(),doy=Math.floor((Date.UTC(n.getFullYear(),n.g
 document.getElementById('zNu').onclick=zetNu;
 document.getElementById('zLang').onclick=()=>{zDag.value=172;zetZon()};
 document.getElementById('zKort').onclick=()=>{zDag.value=355;zetZon()};
-document.getElementById('zSpeel').onclick=e=>{if(spelen){clearInterval(spelen);spelen=null;e.target.textContent='▶ Dag afspelen';return}
+document.querySelectorAll('#zSz [data-d]').forEach(b=>b.onclick=()=>{jaarStop();zDag.value=b.dataset.d;zetZon()});
+let jaarT=null;const jaarStop=()=>{if(jaarT){clearInterval(jaarT);jaarT=null;document.getElementById('zJaar').textContent='▶ Jaar afspelen'}};zDag.addEventListener('pointerdown',jaarStop);
+document.getElementById('zJaar').onclick=e=>{if(jaarT){jaarStop();return}if(spelen)document.getElementById('zSpeel').click();e.target.textContent='■ Stop';zUur.value=13;jaarT=setInterval(()=>{zDag.value=+zDag.value>=365?1:+zDag.value+1;zetZon()},90)};
+document.getElementById('zSpeel').onclick=e=>{jaarStop();if(spelen){clearInterval(spelen);spelen=null;e.target.textContent='▶ Dag afspelen';return}
   e.target.textContent='❚❚ Pauze';spelen=setInterval(()=>{let u=+zUur.value+.05;if(u>22)u=4;zUur.value=u;zetZon()},60)};
 {const n=new Date(),doy=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(n.getFullYear(),0,1))/864e5)+1;zDag.value=doy;zUur.value=12.5;zetZon()}
 // kompas: draait mee met de camera
@@ -1508,7 +1547,7 @@ function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
   if(!tkAan)trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas();tkTeken()}
-build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeHeftruck()}catch(e){console.error(e)}try{placeWadi();gebLabels.push([new THREE.Vector3(wadiPt.m.x,2.2,wadiPt.m.z),'Wadi'])}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeHeftruck()}catch(e){console.error(e)}try{placeWadi();gebLabels.push([new THREE.Vector3(wadiPt.m.x,2.2,wadiPt.m.z),'Wadi'])}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();zetSeizoen(+zDag.value);setInterval(voegTakken,800);{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
 </body>
