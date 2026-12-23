@@ -122,6 +122,29 @@ aside#paneel.dicht{display:none}
 aside#paneel{width:420px}
 #dStopF{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;height:42px;padding:0 20px;border:0;border-radius:22px;background:var(--bx);color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dStopF.rec::before{content:"● ";color:#ff6b5b}
+/* ---- tekenen ---- */
+#paneel .tabs{flex-wrap:wrap;padding-bottom:0}#paneel .tabs button{flex:0 0 auto;padding:7px 10px}
+#tkC{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#tkBalk{position:absolute;left:12px;top:12px;z-index:5;max-width:calc(100% - 24px);background:#fff;border-top:4px solid var(--bx);border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.25);padding:8px 10px}
+#tkBalk[hidden],#tkBalk .rij[hidden]{display:none}
+#tkBalk .rij{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#tkBalk .rij+.rij{margin-top:8px}
+#tkBalk button{min-height:36px;padding:0 10px;border:1px solid var(--bx);background:#fff;color:#650500;border-radius:4px;font:600 14px Barlow,sans-serif;cursor:pointer}
+#tkBalk button[aria-pressed=true],#tkBalk button.vol,#tkBalk button:not(:disabled):hover{background:var(--bx);color:#fff}
+#tkBalk button:disabled{opacity:.4;cursor:default}
+#tkKl{display:inline-flex;gap:4px;margin:0 4px}
+#tkBalk #tkKl button{width:28px;min-height:28px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #999;background:var(--k)}
+#tkBalk #tkKl button[aria-pressed=true]{box-shadow:0 0 0 3px #222;background:var(--k)}
+#tkNaam{flex:1;min-width:150px;height:36px;font:16px Barlow,sans-serif;border:1px solid #999;border-radius:4px;padding:0 8px}
+#tkHint{margin:7px 0 0;font-size:14px;color:#444;max-width:560px}
+#tkLijst{list-style:none;margin:10px 0 6px;padding:0;font-size:14px}
+#tkLijst li{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
+#tkLijst i{flex:none;width:14px;height:14px;border-radius:50%}
+#tkLijst input{flex:1;min-width:0;height:32px;font:15px Barlow,sans-serif;border:1px solid var(--line);border-radius:3px;padding:0 6px}
+#tkLijst span{white-space:nowrap;color:#555}
+#tkLijst button{border:0;background:transparent;color:var(--bxt);font-size:17px;min-width:28px;height:32px;cursor:pointer}
+.tekent #kompas{top:auto;bottom:12px}
+.tekent .hint,.tekent #info,.tekent #kaart,.tekent #legPop,.tekent .lbl{display:none!important}
 </style>
 </head>
 <body>
@@ -138,6 +161,16 @@ aside#paneel{width:420px}
     <div id="err">De 3D-weergave kon niet laden. Probeer de pagina te verversen of een andere browser.</div>
     <div id="info" role="region" aria-live="polite"></div>
     <div id="tip"></div>
+    <canvas id="tkC"></canvas>
+    <div id="tkBalk" hidden>
+      <div class="rij" role="toolbar" aria-label="Tekengereedschap">
+        <button data-tk="schuif" aria-pressed="false">Schuiven</button><button data-tk="punt" aria-pressed="false">Punt</button><button data-tk="lijn" aria-pressed="false">Lijn</button><button data-tk="vlak" aria-pressed="true">Vlak</button><button data-tk="vrij" aria-pressed="false">Vrij</button>
+        <span id="tkKl" role="group" aria-label="Kleur"></span>
+        <button id="tkKlaar" disabled>Vorm klaar</button><button id="tkTerug">Stap terug</button><button id="tkStop" class="vol">Stop</button>
+      </div>
+      <div class="rij" id="tkNaamR" hidden><label for="tkNaam" id="tkNaamL">Wat is dit?</label><input id="tkNaam" maxlength="120" placeholder="bijv. moestuin, bankje, hek 1,2 m"><button id="tkNaamOk">Oké</button></div>
+      <p id="tkHint"></p>
+    </div>
     <button id="dStopF" hidden>■ Vlucht stoppen</button>
   </div>
   <aside id="paneel">
@@ -148,6 +181,7 @@ aside#paneel{width:420px}
         <button role="tab" data-tab="zon">Zon</button>
         <button role="tab" data-tab="kassen">Kassen</button>
         <button role="tab" data-tab="bomen">Bomen</button>
+        <button role="tab" data-tab="teken">Tekenen</button>
         <button role="tab" data-tab="drone">Drone</button>
         <button role="tab" data-tab="meer">Meer</button>
       </div>
@@ -257,6 +291,17 @@ aside#paneel{width:420px}
       <ul id="bLijst" class="blijst"></ul>
       <textarea id="bTekst" class="btekst" rows="4" readonly aria-label="Lijst met bijgeplaatste bomen"></textarea>
       <small>Bewaard in deze browser. Stuur de gekopieerde lijst naar Claude om de bomen vast in het model op te nemen.</small>
+      </section>
+    </div>
+    <div class="tab" data-tab="teken" hidden>
+      <section>
+        <h2>Tekenen op de plattegrond</h2>
+        <p style="margin:0 0 8px">Teken op de kaart waar iets komt of moet veranderen en zet erbij wat het is. Elke vorm krijgt een nummer. Zeg daarna in de chat bijvoorbeeld: "maak van vlak 2 een moestuin".</p>
+        <div class="zk"><button id="tkStart">✎ Begin met tekenen</button></div>
+        <label style="margin-top:8px"><input type="checkbox" id="tkToon" checked> Tekening tonen</label>
+        <ul id="tkLijst"></ul>
+        <div class="zk"><button id="tkKopie">Kopieer lijst</button><button id="tkWis">Alles wissen</button></div>
+        <p id="tkStat" style="margin:8px 0 0;font-size:14px;color:#666" role="status"></p>
       </section>
     </div>
     <div class="tab" data-tab="drone" hidden>
@@ -1165,7 +1210,7 @@ document.getElementById('bKopie').onclick=()=>{const txt=extra.map((b,i)=>`${i+1
 function plaatsBoom(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const h=ray.intersectObjects([foto,land,base],false)[0];if(!h)return;const s=FOTO.pxm;
   extra.push({soort:document.getElementById('bSoort').value,px:+(h.point.x*s+FOTO.cx).toFixed(1),py:+(h.point.z*s+FOTO.cy).toFixed(1)});bewaar();tekenExtra()}
-renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(droneModus){dronePunt(e);return}if(plaatsModus){plaatsBoom(e);return}
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;if(tkAan){tkKlik(e);return}if(droneModus){dronePunt(e);return}if(plaatsModus){plaatsBoom(e);return}
   const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
   const hits=ray.intersectObjects(vis,false);const h=hits.find(x=>x.object.userData.type!=='folie')||hits[0];
@@ -1201,6 +1246,7 @@ function objView(t,kant,d=24){const g=geb.children.find(c=>c.userData.g&&c.userD
 const VIEWS={trekker:()=>{document.getElementById('tTrek').checked=true;setTimeout(()=>volgTrekker=true,1300);const p=trekker.g.position;return [V(p.x+12,p.y+6,p.z+12),V(p.x,p.y+1,p.z)]},grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(700-FOTO.cy)/s;return [V(x-150,95,z+210),V(x+10,-3,z-20)]},overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
   eiken:()=>{const s=FOTO.pxm,x=(2475-FOTO.cx)/s,z=(1454-FOTO.cy)/s;return [V(x+45,14,z-35),V(x,9,z)]},agro:()=>{const s=FOTO.pxm,x=(AGRO.ctr[0]-FOTO.cx)/s,z=(AGRO.ctr[1]-FOTO.cy)/s;return [V(x-70,120,z-170),V(x,0,z)]},erfbepl:()=>{const b=bas.position;return [V(b.x+55,60,b.z+70),V(b.x+12,0,b.z-8)]},erf:()=>[V(-150,175,-70),V(-15,0,90)],voorkant:()=>{const b=barnGrp.position,r=barnGrp.rotation.y,fx=Math.sin(r),fz=Math.cos(r);return [V(b.x+fx*42-fz*16,6,b.z+fz*42+fx*16),V(b.x+fx*14,4,b.z+fz*14)]},boerderij:()=>{tInt.checked=true;applyVis();const b=barnGrp.position,r=barnGrp.rotation.y;return [V(b.x+Math.sin(r)*30-Math.cos(r)*12,26,b.z+Math.cos(r)*30+Math.sin(r)*12),V(b.x+Math.sin(r)*6,0,b.z+Math.cos(r)*6)]},bassin:()=>{const b=bas.position;return [V(b.x+27,14,b.z+30),V(b.x,-1,b.z)]}};
 controls.addEventListener('start',()=>volgTrekker=false);
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>tkZet(false)));
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{volgTrekker=false}));
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===b.dataset.v));
   const [p,t]=VIEWS[b.dataset.v]();fly={p0:camera.position.clone(),t0:controls.target.clone(),p,t,k:0};
@@ -1280,7 +1326,7 @@ function naamVan(h){const u=h.object.userData,t=u.type;
   if(t==='fruitboom'&&h.instanceId!=null){const i=u.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,f=VEG.f[i];if(f&&f[2]===1){const b=OUDEBOMEN.find(o=>o.px===f[0]&&o.py===f[1]);if(b)return b.nr+'. '+b.soort+' – '+b.ras}}
   if(t==='boom'&&h.instanceId!=null){const i=u.kind==='c'?Math.floor(h.instanceId/2):h.instanceId,tt=VEG.t[i];if(tt&&isEik(tt[0],tt[1],tt[2]))return 'Grote eik'}
   return TYPES[t]?TYPES[t].n:null}
-renderer.domElement.addEventListener('pointermove',e=>{if(tLbl.checked||e.buttons){tip.style.display='none';return}const now=performance.now();if(now-tipT<90)return;tipT=now;
+renderer.domElement.addEventListener('pointermove',e=>{if(tLbl.checked||e.buttons||tkAan){tip.style.display='none';return}const now=performance.now();if(now-tipT<90)return;tipT=now;
   const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
   const vis=[...picks,...gebPicks].filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
   const hits=ray.intersectObjects(vis,false),h=hits.find(x=>x.object.userData.type!=='folie')||hits[0],n=h&&naamVan(h);
@@ -1315,7 +1361,7 @@ $d('dV').oninput=e=>{$d('dVv').textContent=e.target.value+' km/u';droneTeken()};
 $d('dLus').onchange=droneTeken;
 function droneStop(){if(!drone)return;drone=null;$d('dStopF').hidden=true;if(drone===null&&window._pnl)zetPaneel(true);controls.enabled=true;droneG.visible=true;$d('dPlay').textContent='▶ Afspelen';$d('dRec').textContent='● Opnemen als video';if(rec&&rec.state!=='inactive')rec.stop()}
 function droneStart(opnemen){const c=droneCurve();if(!c){$d('dInfo').textContent='Wijs eerst minstens twee punten aan.';return}
-  zetDroneModus(false);volgTrekker=false;fly=null;controls.enabled=false;droneG.visible=false;window._pnl=!paneel.classList.contains('dicht');zetPaneel(false);$d('dStopF').hidden=false;$d('dStopF').className=opnemen?'rec':'';$d('dStopF').textContent=opnemen?'Opname stoppen':'■ Vlucht stoppen';
+  tkZet(false);zetDroneModus(false);volgTrekker=false;fly=null;controls.enabled=false;droneG.visible=false;window._pnl=!paneel.classList.contains('dicht');zetPaneel(false);$d('dStopF').hidden=false;$d('dStopF').className=opnemen?'rec':'';$d('dStopF').textContent=opnemen?'Opname stoppen':'■ Vlucht stoppen';
   const pts=c.getSpacedPoints(60),mid=pts.reduce((a,p)=>a.add(p),new THREE.Vector3()).divideScalar(pts.length);mid.y=dY(mid.x,mid.z);
   drone={c,len:c.getLength(),u:0,t0:performance.now(),mid,doel:null};$d('dPlay').textContent='■ Stoppen';
   if(opnemen){const st=renderer.domElement.captureStream(30),types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'],mt=types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
@@ -1341,12 +1387,93 @@ function droneStap(){if(!drone)return;const now=performance.now(),dt=Math.min(.1
   else d=new THREE.Vector3(p.x+t.x*hgt*1.6,p.y-hgt*.9,p.z+t.z*hgt*1.6);
   drone.doel=drone.doel?drone.doel.lerp(d,Math.min(1,dt*3)):d;camera.position.copy(p);controls.target.copy(drone.doel);camera.lookAt(drone.doel)}
 droneTeken();
+
+/* ---------- tekenen op de plattegrond: vormen in plan-px, opgeslagen in de database van de pagina (reserve: dit apparaat) ---------- */
+var tkAan=false;let tkTool='vlak',tkKleur='#d81e1e',tkBezig=null,tkMuis=null,tkSleep=null,tkNieuw=null,tkOud=null,tkDb=null,tkVorm=[];
+const TKK=[['#d81e1e','rood'],['#ff8c00','oranje'],['#1f6fe0','blauw'],['#8a2be2','paars'],['#111111','zwart']],TKN={punt:'Punt',lijn:'Lijn',vlak:'Vlak',vrij:'Schets'};
+try{tkVorm=JSON.parse(localStorage.getItem('oe-teken')||'[]')}catch(e){}
+const tkLok=()=>{try{localStorage.setItem('oe-teken',JSON.stringify(tkVorm))}catch(e){}};
+const tkW=p=>{const x=(p[0]-FOTO.cx)/FOTO.pxm,z=(p[1]-FOTO.cy)/FOTO.pxm;return[x,dY(x,z),z]};
+function tkMaat(s){const P=s.p,m=FOTO.pxm;if(s.soort==='punt')return'';let l=0,a=0;for(let i=0;i<P.length;i++){const q=P[(i+1)%P.length];if(i<P.length-1||s.soort==='vlak')l+=Math.hypot(q[0]-P[i][0],q[1]-P[i][1]);a+=P[i][0]*q[1]-q[0]*P[i][1]}
+  return s.soort==='vlak'?fmt(Math.abs(a)/2/m/m,0)+' m²':fmt(l/m,1)+' m'}
+function tkStat(){$d('tkStat').textContent=!tkVorm.length?'Nog niets getekend.':tkDb?(tkVorm.every(s=>s.ok)?'Opgeslagen. Claude kan je tekening nu bekijken.':'Bezig met opslaan…'):'Alleen op dit apparaat bewaard. Plak de lijst in de chat via "Kopieer lijst".'}
+// --- opslag: één document per vorm, één schrijfactie tegelijk per vorm
+const tkRij={};
+function tkBewaar(s){s.ok=false;tkLok();tkStat();if(!tkDb)return;const id=s.id;
+  tkRij[id]=(tkRij[id]||Promise.resolve()).then(async()=>{const v=tkVorm.find(q=>q.id===id);if(!v||v.ok)return;const punten=JSON.stringify(v.p);
+    try{await tkDb.doc('tekeningen/'+id).set({nr:v.nr,soort:v.soort,naam:v.naam||'',kleur:v.kleur,maat:tkMaat(v),punten:v.p.flat(),gemaakt:v.t});if(JSON.stringify(v.p)===punten){v.ok=true;v.srv=true}}
+    catch(e){$d('tkStat').textContent='Opslaan lukte niet ('+((e&&e.code)||'fout')+'). De tekening staat nog wel op dit apparaat.';return}tkLok();tkStat()})}
+function tkWeg(s){tkVorm=tkVorm.filter(q=>q!==s);tkLok();tkLijst();if(tkDb)tkRij[s.id]=(tkRij[s.id]||Promise.resolve()).then(()=>tkDb.doc('tekeningen/'+s.id).delete()).catch(()=>{})}
+if(window.claude&&claude.use)claude.use('db').then(db=>{if(!db)return;let eerste=true;
+  db.collection('tekeningen').onSnapshot(q=>{if(q.metadata.fromCache)return;tkDb=db;const srv={};
+    q.docs.forEach(d=>{const v=d.data(),p=[];for(let i=0;i+1<v.punten.length;i+=2)p.push([+v.punten[i],+v.punten[i+1]]);srv[d.id]={id:d.id,nr:+v.nr,soort:TKN[v.soort]?v.soort:'punt',naam:String(v.naam||''),kleur:/^#[0-9a-f]{6}$/i.test(v.kleur)?v.kleur:'#d81e1e',p,t:v.gemaakt,ok:true,srv:true}});
+    const uit=tkVorm.filter(s=>!(s.ok&&!srv[s.id])).map(s=>s.ok?srv[s.id]:s);Object.values(srv).forEach(s=>{if(!uit.some(o=>o.id===s.id)&&(eerste||!tkRij[s.id]))uit.push(s)});
+    if(tkSleep)return;tkVorm=uit.sort((a,b)=>a.nr-b.nr);tkLok();if(eerste){eerste=false;tkVorm.filter(s=>!s.ok).forEach(tkBewaar)}tkLijst()},()=>{tkDb=null;tkStat()})}).catch(()=>{});
+// --- lijst in het menu
+function tkLijst(){tkStat();const L=$d('tkLijst');if(L.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&L.children.length===tkVorm.length)return;L.textContent='';
+  tkVorm.forEach(s=>{const li=document.createElement('li'),k=document.createElement('i'),n=document.createElement('b'),i=document.createElement('input'),m=document.createElement('span'),z=document.createElement('button'),x=document.createElement('button');
+    k.style.background=s.kleur;n.textContent=s.nr;i.value=s.naam||'';i.placeholder=TKN[s.soort]+': wat is dit?';i.maxLength=120;i.setAttribute('aria-label','Omschrijving van vorm '+s.nr);i.onchange=()=>{const v=tkVorm.find(q=>q.id===s.id);if(v){v.naam=i.value.trim();tkBewaar(v)}};
+    m.textContent=tkMaat(s);z.textContent='◎';z.title='Toon op de kaart';z.setAttribute('aria-label','Toon vorm '+s.nr+' op de kaart');z.onclick=()=>tkNaar(s.id);x.textContent='×';x.setAttribute('aria-label','Verwijder vorm '+s.nr);x.onclick=()=>{const v=tkVorm.find(q=>q.id===s.id);if(v)tkWeg(v)};li.append(k,n,i,m,z,x);L.append(li)})}
+function tkNaar(id){const s=tkVorm.find(q=>q.id===id);if(!s)return;if(!tkAan)tkZet(true);const c=tkMid(s.p),[x,y,z]=tkW(c),r=Math.max(12,...s.p.map(p=>Math.hypot(p[0]-c[0],p[1]-c[1])/FOTO.pxm));controls.target.set(x,y,z);camera.position.set(x,y+Math.min(2300,r*1.7/Math.tan(Math.PI/18)),z+.01)}
+const tkMid=P=>[P.reduce((a,p)=>a+p[0],0)/P.length,P.reduce((a,p)=>a+p[1],0)/P.length];
+// --- tekenstand aan/uit: bijna recht van boven, noord boven zoals de plattegrond
+function tkZet(on){if(on===tkAan)return;if(on){if(drone)droneStop();if(droneModus)zetDroneModus(false);if(plaatsModus)bMode.click();volgTrekker=false;fly=null;
+    tkOud={p:camera.position.clone(),t:controls.target.clone(),f:camera.fov,mp:controls.maxPolarAngle,md:controls.maxDistance,fr:camera.far,veg:tVeg.checked,lb:controls.mouseButtons.LEFT,to:controls.touches.ONE,fog:[scene.fog.near,scene.fog.far]};
+    tkAan=true;tVeg.checked=false;applyVis();scene.fog.near=8000;scene.fog.far=9000;const t=controls.target,h=Math.min(1100,Math.max(260,camera.position.distanceTo(t)*2.6));camera.fov=20;camera.far=6000;camera.updateProjectionMatrix();controls.maxDistance=2600;controls.maxPolarAngle=.0001;controls.enableRotate=false;
+    controls.mouseButtons.LEFT=THREE.MOUSE.PAN;controls.touches.ONE=THREE.TOUCH.PAN;t.y=0;camera.position.set(t.x,h,t.z+.01);tip.style.display='none';if(innerWidth<=900)zetPaneel(false)}
+  else{tkKlaar();tkNaamOk();tkAan=false;const o=tkOud;camera.fov=o.f;camera.far=o.fr;camera.updateProjectionMatrix();[scene.fog.near,scene.fog.far]=o.fog;controls.maxDistance=o.md;controls.maxPolarAngle=o.mp;controls.enableRotate=true;controls.enabled=true;controls.mouseButtons.LEFT=o.lb;controls.touches.ONE=o.to;camera.position.copy(o.p);controls.target.copy(o.t);tVeg.checked=o.veg;applyVis()}
+  document.body.classList.toggle('tekent',on);$d('tkBalk').hidden=!on;$d('tkStart').textContent=on?'Stop met tekenen':'✎ Begin met tekenen';tkGereed(tkTool)}
+function tkGereed(t){if(t!==tkTool)tkKlaar();tkTool=t;document.querySelectorAll('[data-tk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tk===t));renderer.domElement.style.cursor=!tkAan?'':t==='schuif'?'grab':'crosshair';tkHint()}
+function tkHint(){$d('tkKlaar').disabled=!(tkBezig&&tkTool!=='vrij'&&tkBezig.p.length>=(tkTool==='vlak'?3:2));
+  $d('tkHint').textContent=tkBezig&&tkTool==='vlak'?'Klik de hoeken aan. Klaar? Klik op het eerste punt of op Vorm klaar.':tkBezig&&tkTool==='lijn'?'Klik verder. Klaar? Klik nog eens op het laatste punt of op Vorm klaar.':
+   {schuif:'Sleep de kaart, of sleep een punt van een vorm om die aan te passen. Zoomen: scrollen of knijpen.',punt:'Klik waar iets moet komen.',lijn:'Klik het begin van de lijn aan, bijvoorbeeld voor een hek of pad.',vlak:'Klik de hoeken van het vlak aan. Slepen verschuift de kaart.',vrij:'Teken met ingedrukte muis of vinger.'}[tkTool]}
+// --- plek op de grond onder de muis
+function tkGrond(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);const o=ray.ray.origin,d=ray.ray.direction;if(d.y>-1e-4)return null;let y=0,x,z;for(let i=0;i<4;i++){const k=(y-o.y)/d.y;x=o.x+d.x*k;z=o.z+d.z*k;y=dY(x,z)}return[+(x*FOTO.pxm+FOTO.cx).toFixed(1),+(z*FOTO.pxm+FOTO.cy).toFixed(1)]}
+const _tv=new THREE.Vector3();function tkScherm(p){const [x,y,z]=tkW(p);_tv.set(x,y,z).project(camera);return _tv.z>1||_tv.z<-1?null:[(_tv.x+1)/2*stage.clientWidth,(1-_tv.y)/2*stage.clientHeight]}
+const tkBij=(p,e,r)=>{const s=tkScherm(p),b=renderer.domElement.getBoundingClientRect();return s&&Math.hypot(s[0]-(e.clientX-b.left),s[1]-(e.clientY-b.top))<r};
+function tkMaak(soort,p){tkNaamOk();const s={id:'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nr:Math.max(0,...tkVorm.map(v=>v.nr))+1,soort,naam:'',kleur:tkKleur,p,t:new Date().toISOString(),ok:false};tkVorm.push(s);tkBewaar(s);tkLijst();tkNieuw=s.id;
+  $d('tkNaamR').hidden=false;$d('tkNaamL').textContent=TKN[soort]+' '+s.nr+(tkMaat(s)?' ('+tkMaat(s)+')':'')+'. Wat is dit?';$d('tkNaam').value='';if(innerWidth>900)$d('tkNaam').focus()}
+function tkNaamOk(){if(!tkNieuw)return;const s=tkVorm.find(v=>v.id===tkNieuw),n=$d('tkNaam').value.trim();tkNieuw=null;$d('tkNaamR').hidden=true;$d('tkNaam').blur();if(s&&n!==s.naam){s.naam=n;tkBewaar(s);tkLijst()}}
+function tkKlaar(){const b=tkBezig;tkBezig=null;if(b&&b.p.length>=(b.soort==='vlak'?3:2))tkMaak(b.soort,b.p);tkHint()}
+function tkKlik(e){if(e.button>0||tkSleep||tkTool==='schuif'||tkTool==='vrij')return;const g=tkGrond(e);if(!g)return;
+  if(tkTool==='punt'){tkMaak('punt',[g]);return}
+  if(!tkBezig){tkNaamOk();tkBezig={soort:tkTool,p:[g]}}else{const P=tkBezig.p;if((tkTool==='vlak'&&P.length>2&&tkBij(P[0],e,12))||(P.length>=(tkTool==='vlak'?3:2)&&tkBij(P[P.length-1],e,8))){tkKlaar();return}if(!tkBij(P[P.length-1],e,4))P.push(g)}
+  tkHint()}
+// vrije schets en punten verslepen: vóór de camerabediening afvangen
+stage.addEventListener('pointerdown',e=>{if(!tkAan||e.target!==renderer.domElement||e.button>0)return;if(!e.isPrimary){if(tkSleep){tkSleep=null;tkBezig=null;controls.enabled=true}return}
+  if(tkTool==='vrij'){const g=tkGrond(e);if(!g)return;tkNaamOk();tkBezig={soort:'vrij',p:[g]};tkSleep={vrij:1};controls.enabled=false}
+  else if(tkTool==='schuif')for(const s of tkVorm){const i=s.p.findIndex(p=>tkBij(p,e,12));if(i>=0&&(s.soort!=='vrij')){tkSleep={s,i};controls.enabled=false;break}}},true);
+window.addEventListener('pointermove',e=>{if(!tkAan)return;if(e.target===renderer.domElement||tkSleep)tkMuis=tkGrond(e);if(!tkSleep||!tkMuis)return;
+  if(tkSleep.vrij){const P=tkBezig.p,l=P[P.length-1];if(Math.hypot(tkMuis[0]-l[0],tkMuis[1]-l[1])>FOTO.pxm*.25&&P.length<4000)P.push(tkMuis)}else tkSleep.s.p[tkSleep.i]=tkMuis});
+function tkDun(P,t){if(P.length<3)return P;let m=0,k=0;const a=P[0],b=P[P.length-1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-6;for(let i=1;i<P.length-1;i++){const d=L<1?Math.hypot(P[i][0]-a[0],P[i][1]-a[1]):Math.abs((b[0]-a[0])*(a[1]-P[i][1])-(a[0]-P[i][0])*(b[1]-a[1]))/L;if(d>m){m=d;k=i}}return m>t?tkDun(P.slice(0,k+1),t).slice(0,-1).concat(tkDun(P.slice(k),t)):[a,b]}
+const tkLos=()=>{if(!tkSleep)return;const d=tkSleep;setTimeout(()=>{tkSleep=null},0);controls.enabled=true;if(d.vrij){const b=tkBezig;tkBezig=null;if(b&&b.p.length>2)tkMaak('vrij',tkDun(b.p,FOTO.pxm*.15))}else{tkBewaar(d.s);tkLijst()}};
+window.addEventListener('pointerup',tkLos);window.addEventListener('pointercancel',tkLos);
+function tkTerug(){if(tkBezig){tkBezig.p.pop();if(!tkBezig.p.length)tkBezig=null;tkHint()}else{const s=tkVorm[tkVorm.length-1];if(s){if(tkNieuw===s.id){tkNieuw=null;$d('tkNaamR').hidden=true}tkWeg(s)}}}
+window.addEventListener('keydown',e=>{if(!tkAan)return;const inv=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);if(e.key==='Enter'){if(document.activeElement===$d('tkNaam'))tkNaamOk();else if(!inv&&tkBezig&&document.activeElement.tagName!=='BUTTON')tkKlaar()}else if(e.key==='Escape'){if(tkBezig){tkBezig=null;tkHint()}else tkNaamOk()}else if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!inv){e.preventDefault();tkTerug()}});
+// --- tekenlaag over het 3D-beeld (ook zichtbaar in 3D)
+const tkC=$d('tkC'),tkX=tkC.getContext('2d');let tkLeeg=true;
+function tkTeken(){const toon=$d('tkToon').checked&&!drone&&(tkVorm.length||tkBezig);if(!toon){if(!tkLeeg){tkX.clearRect(0,0,tkC.width,tkC.height);tkLeeg=true}return}tkLeeg=false;
+  const d=Math.min(2,devicePixelRatio||1),W=stage.clientWidth,H=stage.clientHeight;if(tkC.width!==Math.round(W*d)||tkC.height!==Math.round(H*d)){tkC.width=Math.round(W*d);tkC.height=Math.round(H*d)}tkX.setTransform(d,0,0,d,0,0);tkX.clearRect(0,0,W,H);tkX.lineJoin=tkX.lineCap='round';
+  const vorm=(s,open)=>{const S=s.p.map(tkScherm);if(S.some(p=>!p))return;tkX.beginPath();S.forEach((p,i)=>i?tkX.lineTo(p[0],p[1]):tkX.moveTo(p[0],p[1]));if(s.soort==='vlak'&&!open){tkX.closePath();tkX.globalAlpha=.22;tkX.fillStyle=s.kleur;tkX.fill();tkX.globalAlpha=1}
+    if(S.length>1){tkX.strokeStyle='#fff';tkX.lineWidth=6;tkX.stroke();tkX.strokeStyle=s.kleur;tkX.lineWidth=3;tkX.stroke()}
+    if(s.soort==='punt'||(tkAan&&s.soort!=='vrij'))S.forEach(p=>{tkX.beginPath();tkX.arc(p[0],p[1],s.soort==='punt'?8:5,0,7);tkX.fillStyle=s.kleur;tkX.fill();tkX.strokeStyle='#fff';tkX.lineWidth=2;tkX.stroke()});return S};
+  const tekst=(t,x,y,k)=>{tkX.font='600 14px Barlow,"Segoe UI",sans-serif';const w=tkX.measureText(t).width+12;tkX.fillStyle='#fff';tkX.fillRect(x-w/2,y-11,w,22);tkX.strokeStyle=k;tkX.lineWidth=2;tkX.strokeRect(x-w/2,y-11,w,22);tkX.fillStyle='#111';tkX.textAlign='center';tkX.textBaseline='middle';tkX.fillText(t,x,y+1)};
+  const ver=!tkAan&&camera.position.distanceTo(controls.target)>400,T=[];tkVorm.forEach(s=>{const S=vorm(s);if(!S)return;const m=s.soort==='vlak'?tkMid(S):S[s.soort==='punt'?0:Math.floor(S.length/2)],mt=tkAan?tkMaat(s):'';T.push([s.nr+(ver||!s.naam?'':' · '+(s.naam.length>34?s.naam.slice(0,33)+'…':s.naam))+(mt?' · '+mt:''),m[0],m[1]-(s.soort==='vlak'?0:22),s.kleur])});
+  T.forEach(t=>tekst(...t));
+  if(tkBezig){const v=tkMuis&&tkTool!=='vrij'?{soort:tkBezig.soort,p:[...tkBezig.p,tkMuis],kleur:tkKleur}:{...tkBezig,kleur:tkKleur},S=vorm(v,v.p.length<3);if(S&&v.p.length>1){const e=S[S.length-1],a=v.p[v.p.length-2],b=v.p[v.p.length-1],stuk=fmt(Math.hypot(b[0]-a[0],b[1]-a[1])/FOTO.pxm,1)+' m';tekst(v.soort==='vrij'?tkMaat(v):v.p.length>2?stuk+' · '+(v.soort==='vlak'?'':'totaal ')+tkMaat(v):stuk,e[0],e[1]-26,tkKleur)}}}
+// --- knoppen
+TKK.forEach(([k,n])=>{const b=document.createElement('button');b.style.setProperty('--k',k);b.setAttribute('aria-label',n);b.title=n;b.setAttribute('aria-pressed',k===tkKleur);b.onclick=()=>{tkKleur=k;[...$d('tkKl').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$d('tkKl').append(b)});
+document.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>tkGereed(b.dataset.tk));
+$d('tkStart').onclick=()=>tkZet(!tkAan);$d('tkStop').onclick=()=>tkZet(false);$d('tkKlaar').onclick=tkKlaar;$d('tkTerug').onclick=tkTerug;$d('tkNaamOk').onclick=tkNaamOk;
+$d('tkKopie').onclick=async()=>{const t='Tekening digital twin (plattegrond-px):\n'+tkVorm.map(s=>s.nr+'. '+TKN[s.soort]+' "'+(s.naam||'')+'" '+tkMaat(s)+' ['+s.p.map(p=>p.map(v=>Math.round(v)).join(',')).join(' ')+']').join('\n');let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch(_){}a.remove()}$d('tkStat').textContent=ok?'Lijst gekopieerd. Plak hem in de chat.':'Kopiëren lukte niet in deze browser.'};
+{let w=0;$d('tkWis').onclick=e=>{const b=e.currentTarget;if(!tkVorm.length)return;if(!w){b.textContent='Zeker weten?';w=setTimeout(()=>{w=0;b.textContent='Alles wissen'},4000);return}clearTimeout(w);w=0;b.textContent='Alles wissen';tkVorm.slice().forEach(tkWeg)}}
+tkLijst();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
-  trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
+  if(!tkAan)trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas();tkTeken()}
 build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeHeftruck()}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
