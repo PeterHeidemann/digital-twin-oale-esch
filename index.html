@@ -472,11 +472,9 @@ function buildBarn(g){
    [-1,1].forEach(sd=>{const l=blok(.78,1.72,.05,0xb8874f,-.55+sd*1.17,4.55,-F-.07);grp.add(l);[4.0,5.1].forEach(y=>grp.add(blok(.78,.06,.02,0x9a6e3e,-.55+sd*1.17,y,-F-.1)))});
    const pijp=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.3,10),flatM(0xcfd3d6));pijp.rotation.x=Math.PI/2;pijp.position.set(-.1,5.75,-F-.15);grp.add(pijp);
    grp.add(blok(.78,1.9,.05,0x26282a,5.6,.95,Z-.02));grp.add(blok(1.0,1.8,.05,0x26282a,-5.85,.9,Z-.02))}
-  // stalraampjes langs beide lange zijden
-  {const s=-1;for(let z=-L/2+2.2;z<L/2-1.5;z+=1.35)op(grp,'x',s,s*hw,z,1.3,raam(.48,.5,{roedes:false}))}
-  // rechterzijgevel (bestrating, naar de eiken): 22 stalramen met segmentboog, 3×2 ruitjes, witte kozijnen (naar foto)
+  // beide lange zijgevels: 22 stalramen met segmentboog, 3×2 ruitjes, witte kozijnen (naar foto)
   {const n=22,w=.74,hh=.64,b0=1.12,eind=1.0,st=(L-2*eind-w)/(n-1);
-   for(let i=0;i<n;i++){const z=-L/2+eind+w/2+i*st,r=stalraam(w,hh);op(grp,'x',1,hw,z,b0,r)}
+   for(let i=0;i<n;i++){const z=-L/2+eind+w/2+i*st,r=stalraam(w,hh);op(grp,'x',1,hw,z,b0,r);op(grp,'x',-1,-hw,z,b0,stalraam(w,hh))}
    const pijp=(z)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,E-.25,8),flatM(0x55595c));p.position.set(hw+.09,(E-.25)/2,z);grp.add(p)};pijp(.4);pijp(-L/2+.35)}
   // goten
   [-1,1].forEach(s=>roof.add(beam(V3(s*(xe+.05),ye-.06,-zr),V3(s*(xe+.05),ye-.06,zr),.12,0x8c8f90)));
