@@ -429,6 +429,13 @@ function raam(w,h,{boog=0,roedes=true,luiken=false}={}){const g=new THREE.Group(
   if(roedes){g.add(blok(.05,h-.14,.02,0xf3f1ea,0,h/2,.02));g.add(blok(w-.14,.05,.02,0xf3f1ea,0,h*.55,.02))}
   if(luiken)[-1,1].forEach(s=>g.add(blok(w*.48,h,.04,0x161616,s*(w*.75+.05),h/2,-.01)));
   return g}
+function stalraam(w,h){const g=new THREE.Group(),wit=0xf3f1ea,bg=.1;
+  const rol=new THREE.Mesh(new THREE.ShapeGeometry(arch(w+.16,h+.12,bg+.05)),flatM(0x6a2f22));rol.position.set(0,-.02,-.004);g.add(rol);
+  g.add(blok(w+.14,.06,.07,0x5b2a1f,0,-.03,.02));
+  g.add(new THREE.Mesh(new THREE.ShapeGeometry(arch(w,h,bg)),flatM(wit)));
+  const gl=new THREE.Mesh(new THREE.ShapeGeometry(arch(w-.1,h-.1,bg*.9)),flatM(0x1f2a31));gl.position.set(0,.05,.01);g.add(gl);
+  [-1,1].forEach(k=>g.add(blok(.035,h-.08,.02,wit,k*(w-.1)/6,h/2,.02)));g.add(blok(w-.1,.035,.02,wit,0,h*.5,.02));
+  return g}
 function deur(w,h,boog,c=0x141414){const g=new THREE.Group();if(boog){const sur=new THREE.Mesh(new THREE.ShapeGeometry(arch(w+.5,h+.3,boog+.2)),flatM(0x6e3325));sur.position.set(0,0,-.005);g.add(sur)}
   g.add(new THREE.Mesh(new THREE.ShapeGeometry(arch(w,h,boog||0.0001)),flatM(c)));return g}
 
@@ -462,7 +469,11 @@ function buildBarn(g){
    const pijp=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.3,10),flatM(0xcfd3d6));pijp.rotation.x=Math.PI/2;pijp.position.set(-.1,5.75,-F-.15);grp.add(pijp);
    grp.add(blok(.78,1.9,.05,0x26282a,5.6,.95,Z-.02));grp.add(blok(1.0,1.8,.05,0x26282a,-5.85,.9,Z-.02))}
   // stalraampjes langs beide lange zijden
-  [-1,1].forEach(s=>{for(let z=-L/2+2.2;z<L/2-1.5;z+=1.35)op(grp,'x',s,s*hw,z,1.3,raam(.48,.5,{roedes:false}))});
+  {const s=-1;for(let z=-L/2+2.2;z<L/2-1.5;z+=1.35)op(grp,'x',s,s*hw,z,1.3,raam(.48,.5,{roedes:false}))}
+  // rechterzijgevel (bestrating, naar de eiken): 22 stalramen met segmentboog, 3×2 ruitjes, witte kozijnen (naar foto)
+  {const n=22,w=.74,hh=.64,b0=1.12,eind=1.0,st=(L-2*eind-w)/(n-1);
+   for(let i=0;i<n;i++){const z=-L/2+eind+w/2+i*st,r=stalraam(w,hh);op(grp,'x',1,hw,z,b0,r)}
+   const pijp=(z)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,E,8),flatM(0x55595c));p.position.set(hw+.09,E/2,z);grp.add(p)};pijp(.4);pijp(-L/2+.35)}
   // goten
   [-1,1].forEach(s=>roof.add(beam(V3(s*(xe+.05),ye-.06,-zr),V3(s*(xe+.05),ye-.06,zr),.12,0x8c8f90)));
   // ---- interieur volgens plattegrond ----
@@ -511,22 +522,31 @@ function buildHouse(g){ // nok evenwijdig aan de boerderij; topgevel met voordeu
 function buildSchuur(g){ // voorgevel (naar de boerderij) aan de -z kant
   const grp=new THREE.Group(),hl=g.len/2,hw=g.w/2,E=g.eave,Rg=g.ridge,ox=.45,oz=.75,pitch=(Rg-E)/hw,B=2.3;
   [-1,1].forEach(s=>grp.add(quad(V3(s*hw,0,s*hl),V3(s*hw,0,-s*hl),V3(s*hw,E,-s*hl),V3(s*hw,E,s*hl),'brick')));
-  [-1,1].forEach(s=>{const br=poly([[-hw,0],[hw,0],[hw,B],[-hw,B]],'brick');br.position.z=s*hl;grp.add(br);
-    const pl=poly([[-hw,B],[hw,B],[hw,E],[0,Rg],[-hw,E]],'plank');pl.position.z=s*(hl+.02);grp.add(pl)});
+  [-1,1].forEach(s=>{const Bs=s<0?1.8:B,br=poly([[-hw,0],[hw,0],[hw,Bs],[-hw,Bs]],'brick');br.position.z=s*hl;grp.add(br);
+    const pl=poly([[-hw,Bs],[hw,Bs],[hw,E],[0,Rg],[-hw,E]],'plank');pl.position.z=s*(hl+.02);grp.add(pl)});
   const xe=hw+ox,ye=E-ox*pitch,zr=hl+oz;
   [-1,1].forEach(s=>grp.add(quad(V3(s*xe,ye,s*zr),V3(s*xe,ye,-s*zr),V3(0,Rg,-s*zr),V3(0,Rg,s*zr),'tile')));
-  [-1,1].forEach(s=>[-1,1].forEach(sx=>{grp.add(beam(V3(sx*xe,ye,s*zr),V3(0,Rg+.05,s*zr),.34,0xe9dcc0))}));
+  [-1,1].forEach(s=>[-1,1].forEach(sx=>{grp.add(beam(V3(sx*xe,ye,s*zr),V3(0,Rg+.05,s*zr),.34,0xeedfa6))}));
   grp.add(beam(V3(0,Rg+.04,-zr),V3(0,Rg+.04,zr),.14,0x5a2a1c));
   [-1,1].forEach(s=>grp.add(beam(V3(s*(xe+.05),ye-.05,-zr),V3(s*(xe+.05),ye-.05,zr),.16,0x2a2c2c)));
   // voorgevel: grote zwarte planken deur iets rechts van het midden, luik in de top, boogramen links en rechts
   const F=-hl;
-  {const d=new THREE.Group();d.add(blok(2.9,3.9,.08,0x121212,0,1.95,0));d.add(blok(.04,3.8,.02,0x2a2826,0,1.95,.05));op(grp,'z',-1,F-.03,-1.2,0,d)}
-  {const l=new THREE.Group();l.add(blok(1.5,1.6,.05,0x262422,0,.8,0));op(grp,'z',-1,F-.05,-1.2,5.0,l)}
-  [[3.6,.95,.85],[1.5,.95,.85],[-3.4,.6,.75],[-4.4,.6,.75]].forEach(([x,w,h])=>op(grp,'z',-1,F,x,1.15,raam(w,h,{boog:.15})));
+  // (naar foto) zwarte dubbele plankendeur net rechts van het midden, metselwerk tot ± 1,8 m met 4 stalramen, zwarte planken daarboven, hooiluik in de top
+  {const d=new THREE.Group();d.add(blok(2.9,2.85,.08,0x151515,0,1.425,0));d.add(blok(.04,2.8,.02,0x2c2a28,0,1.425,.05));
+   for(let i=1;i<10;i++)if(i!==5)d.add(blok(.015,2.8,.02,0x0b0b0b,-1.45+i*.29,1.425,.045));d.add(blok(.06,.12,.03,0x3a3a3a,-.2,1.6,.06));op(grp,'z',-1,F-.03,-.3,0,d)}
+  {const l=new THREE.Group();l.add(blok(1.55,1.35,.05,0x1c1b1a,0,.675,0));l.add(blok(1.55,.03,.02,0x0c0c0c,0,.9,.03));[-1,1].forEach(k=>l.add(blok(.02,1.3,.02,0x0c0c0c,k*.25,.675,.03)));op(grp,'z',-1,F-.05,-.1,3.05,l)}
+  op(grp,'z',-1,F-.05,0,3.0,blok(g.w,.08,.06,0x0e0e0e,0,0,0));
+  [3.6,1.82,-2.45,-3.9].forEach(x=>op(grp,'z',-1,F,x,1.1,stalraam(.66,.55)));
   // lange zijden: zwarte staldeuren en kleine ramen om en om (zoals op de foto van de rechterzijde)
   const pat='DWDWDWWDWDW',n=pat.length;
-  [-1,1].forEach(s=>{for(let i=0;i<n;i++){const z=-hl+1+i*(g.len-2)/(n-1);
-    if(pat[i]==='D')op(grp,'x',s,s*hw,z,0,blok(.85,2.25,.06,0x141414,0,1.125,0));else op(grp,'x',s,s*hw,z,1.35,raam(.7,.6))}});
+  {const s=1;for(let i=0;i<n;i++){const z=-hl+1+i*(g.len-2)/(n-1);
+    if(pat[i]==='D')op(grp,'x',s,s*hw,z,0,blok(.85,2.25,.06,0x141414,0,1.125,0));else op(grp,'x',s,s*hw,z,1.35,raam(.7,.6))}}
+  // rechterzijde (naar de eiken, naar foto): 5 zwarte staldeuren en 6 boogramen, gemeten vanaf de voorgevel
+  {const s=-1,k=g.len/15.6,deurS=()=>{const d=new THREE.Group();d.add(blok(.74,2.15,.06,0x161515,0,1.075,0));d.add(blok(.86,.07,.07,0x5b2a1f,0,2.2,0));d.add(blok(.05,.03,.02,0x5a5a5a,.22,1.05,.04));return d};
+   [['D',1.06],['W',2.25],['D',3.41],['W',4.61],['D',5.85],['W',7.12],['W',8.38],['D',9.71],['W',11.09],['D',12.51],['W',14.2]].forEach(([t,d])=>{const z=-hl+d*k;
+     if(t==='D')op(grp,'x',s,-hw,z,0,deurS());else op(grp,'x',s,-hw,z,1.25,stalraam(.7,.6))});
+   const p=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,E,8),flatM(0xa9adb0));p.position.set(-hw-.1,E/2,-hl+.12);grp.add(p);
+}
   // achtergevel
   {const d=new THREE.Group();d.add(blok(2.5,3.6,.08,0x121212,0,1.8,0));d.add(blok(.04,3.5,.02,0x2a2826,0,1.8,.05));op(grp,'z',1,hl+.03,-.25,0,d)}
   [-3.7,-2.3].forEach(x=>op(grp,'z',1,hl,x,1.15,raam(.6,.6)));
