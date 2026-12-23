@@ -205,6 +205,7 @@ aside#paneel{width:420px}
         <button data-v="eiken">Grote eiken</button>
         <button data-v="agro" data-s="agro_singel">Agroforestry</button>
         <button data-v="grondwater">Grondwaterputten</button>
+        <button data-v="wadi" data-s="wadi">Wadi</button>
         <button data-v="trekker" data-s="trekker">Meerijden op de trekker</button>
       </div>
       </section>
@@ -397,6 +398,7 @@ const TYPES={
   erf_till:{n:'Drijftil met moerasplanten',f:0,meta:'3 × 25 m² · helofytenfilter',d:'Drie drijftillen met inheemse moerasplanten in het waterbassin. Ze werken als helofytenfilter en zijn een plek voor insecten en vogels.'},
   erf_laurier:{n:'Laurierhaag',f:0,meta:'± 1,5 m hoog · U-vorm voor het woonhuis',d:'Geschoren laurierhaag van ongeveer 1,5 m hoog in een U-vorm voor het woonhuis. Langs de oprit loopt de haag door naar de boerderij, buigt daar naar links en eindigt net voor de zijdeur van het woonhuis. Groenblijvend, dus ook in de winter een groene afscherming.'},
   prieel:{n:'Prieel',f:0,meta:'houten tuinhuisje in de punt van de laurierhaag',d:'Vierkant houten prieel met een donker shingle-dak (met mos), diagonaal latwerk en boogjes boven de openingen. Achter- en linkerwand dichtgemaakt met planken, binnen een picknicktafel en stoelen.'},
+  wadi:{n:'Wadi',f:0,meta:'± 63 m² · 1,50 m diep · schuine oevers',d:'Verlaagde kom met schuine oevers die regenwater opvangt en langzaam in de bodem laat zakken. Onderin, waar het vaak nat is, staan grote lisdodde en gele lis. Op de natte oever groeien pitrus, zegge, dotterbloem en grote kattenstaart. De bovenrand is ruig gras. Het water is getekend zoals na een flinke bui; in droge tijd kan de wadi leeg staan.'},
   heftruck:{n:'Vorkheftruck Hyster 1.75',f:0,meta:'elektrische heftruck · hefvermogen ± 1,75 ton',d:'Gele Hyster-vorkheftruck met zwarte hefmast, beschermkooi en twee lepels, voor het verplaatsen van kisten en pallets tussen het erf, de deel en de koelcellen. Staat achter de boerderij op het erf.'},
   trekker:{n:'Trekker Deutz-Fahr 4070E',f:0,meta:'compacte trekker met hefmast en palletvork',d:'Groene Deutz-Fahr 4070E met rolbeugel, zwaailamp en GPS-ontvangers, met achterop een rode hefmast met palletvork voor het verplaatsen van kratten en pallets. Staat geparkeerd op de bestrating achter de boerderij.'},
   erf_speel:{n:'Speelplek met vlechtscherm',f:0,meta:'voor de kleine kinderen · zie plan WG speelplek',d:'Speelplek naast de Twickelschuur, omheind met een gevlochten scherm van wilgen- en hazelaartenen tussen palen (± 1 m hoog). De inrichting volgt uit het plan van de werkgroep speelplek.'},
@@ -1027,6 +1029,38 @@ function placeHeftruck(){const s=FOTO.pxm,x=(2100.1-FOTO.cx)/s,z=(1354-FOTO.cy)/
   box(.07,.08,.92,zw,1.08,.62,0);box(.07,.08,.92,zw,1.08,.26,0);
   [-1,1].forEach(k=>{box(.05,.62,.1,staal,1.14,.37,k*.26);const l=box(1.1,.04,.1,staal,1.7,.06,k*.26)});
   g.traverse(c=>{if(c.isMesh){c.userData={type:'heftruck'};gebPicks.push(c)}});geb.add(g);gebLabels.push([new THREE.Vector3(x,2.9,z),'Vorkheftruck'])}
+
+/* ---------- wadi (vorm getekend door Peter, plan-px): 1,5 m diep, schuine oevers, moerasplanten ---------- */
+const WADI={p:[[2025.2,1934],[2081.2,1926.5],[2096.1,1982.3],[2065.4,2012.7],[2032.3,2003.8],[2026.4,1972.3]],diep:1.5,water:.35},wadiG=new THREE.Group();wadiG.userData.geenTerrein=1;geb.add(wadiG);
+const wadiPt=(()=>{const s=FOTO.pxm,c=new THREE.CatmullRomCurve3(WADI.p.map(([x,y])=>new THREE.Vector3((x-FOTO.cx)/s,0,(y-FOTO.cy)/s)),true,'centripetal'),N=72,R=c.getSpacedPoints(N).slice(0,N),m=R.reduce((a,p)=>a.add(p),new THREE.Vector3()).divideScalar(N);
+  return{N,R,m,at:(u,f)=>{const a=((u%1)+1)%1*N,i=Math.floor(a),t=a-i,p=R[i%N],q=R[(i+1)%N];return[m.x+(p.x+(q.x-p.x)*t-m.x)*f,m.z+(p.z+(q.z-p.z)*t-m.z)*f]}}})();
+const wadiProf=[[1,0],[.94,-.09],[.84,-.36],[.7,-.76],[.55,-1.17],[.44,-1.42],[.36,-1.5],[0,-1.5]];
+const wadiY=f=>{if(f>=1)return 0;for(let i=1;i<wadiProf.length;i++){const [a,ya]=wadiProf[i-1],[b,yb]=wadiProf[i];if(f>=b)return ya+(yb-ya)*(a-f)/(a-b)}return -WADI.diep};
+// pol van smalle, licht gebogen bladeren
+function polGeo(n,h,w,uit,zaad){let q=zaad;const rn=()=>(q=(q*16807)%2147483647)/2147483647,P=[];for(let i=0;i<n;i++){const a=rn()*6.283,l=h*(.65+rn()*.35),o=uit*(.35+rn()*.65),b=.05*rn(),ca=Math.cos(a),sa=Math.sin(a),px=-sa*w/2,pz=ca*w/2,A=[ca*b,0,sa*b],M=[ca*(b+o*.3),l*.6,sa*(b+o*.3)],T=[ca*(b+o),l,sa*(b+o)];
+    P.push(A[0]-px,A[1],A[2]-pz,A[0]+px,A[1],A[2]+pz,M[0]+px*.8,M[1],M[2]+pz*.8, A[0]-px,A[1],A[2]-pz,M[0]+px*.8,M[1],M[2]+pz*.8,M[0]-px*.8,M[1],M[2]-pz*.8, M[0]-px*.8,M[1],M[2]-pz*.8,M[0]+px*.8,M[1],M[2]+pz*.8,T[0],T[1],T[2])}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((v,i)=>i%3===1?1:0),3));return g}
+function placeWadi(){wadiG.children.slice().forEach(o=>{wadiG.remove(o);o.geometry.dispose();const i=gebPicks.indexOf(o);if(i>=0)gebPicks.splice(i,1)});
+  const {N,at,m}=wadiPt;let q=4711;const rn=()=>(q=(q*16807)%2147483647)/2147483647,add=(o,ro=-3)=>{o.renderOrder=ro;o.userData={type:'wadi',geenTerrein:1};o.receiveShadow=true;wadiG.add(o);if(ro===-3)gebPicks.push(o);return o};
+  // kom: gras aan de rand, vochtig groen op het talud, donkere bodem
+  {const P=[],K=[],I=[],ring=[[1.06,.015],[1.01,.07],...wadiProf],kl=[0x9db465,0x98b262,0x94b25e,0x86a654,0x6c8b45,0x5d763d,0x50603a,0x463f2c,0x3c3426,0x3c3426].map(c=>new THREE.Color(c));ring.forEach(([f,y],j)=>{for(let i=0;i<N;i++){const [x,z]=at(i/N,f*(j>2&&j<8?1+(rn()-.5)*.03:1));P.push(x,dY(x,z)+y,z);const k=kl[j],v=.92+rn()*.16;K.push(k.r*v,k.g*v,k.b*v)}});
+   for(let j=0;j<ring.length-1;j++)for(let i=0;i<N;i++){const a=j*N+i,b=j*N+(i+1)%N;I.push(a,a+N,b,b,a+N,b+N)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);g.computeVertexNormals();add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide})))}
+  const waaier=(f,y,mat,ro)=>{const P=[],I=[],c0=typeof y==='number';P.push(m.x,c0?y:dY(m.x,m.z)+.04,m.z);for(let i=0;i<N;i++){const [x,z]=at(i/N,f);P.push(x,c0?y:dY(x,z)+.04,z);I.push(0,1+(i+1)%N,1+i)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return add(new THREE.Mesh(g,mat),ro)};
+  const yb=dY(m.x,m.z),yw=yb-WADI.diep+WADI.water;let fw=.36;while(wadiY(fw)<-WADI.diep+WADI.water)fw+=.005;
+  waaier(fw+.01,yw,new THREE.MeshStandardMaterial({color:0x5c7078,roughness:.12,metalness:.25,side:THREE.DoubleSide}),-3);
+  waaier(1,null,new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}),-2);
+  // beplanting per vochtzone; f = 0 (midden) tot 1 (rand)
+  const M=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85,side:THREE.DoubleSide}),d=new THREE.Object3D(),
+    zone=(n,f0,f1)=>{const L=[];for(let i=0,t=0;L.length<n&&t<n*30;t++){const u=rn(),f=f0+(f1-f0)*Math.sqrt(rn()),[x,z]=at(u,f);if(L.some(p=>Math.hypot(p[0]-x,p[2]-z)<.2))continue;L.push([x,dY(x,z)+wadiY(f),z,.8+rn()*.4,rn()*6.283,rn()])}return L},
+    zet=(L,geo,mat,dy=0,k=1)=>{const o=new THREE.InstancedMesh(geo,mat,L.length);L.forEach(([x,y,z,s,a,v],i)=>{d.position.set(x,y+dy*s,z);d.rotation.set(0,a,0);d.scale.set(s*k,s,s*k);d.updateMatrix();o.setMatrixAt(i,d.matrix);o.setColorAt(i,new THREE.Color().setScalar(.82+v*.3))});o.castShadow=true;o.frustumCulled=false;add(o)};
+  const lis=zone(26,.12,.5),iris=zone(34,.38,.6),pit=zone(70,.5,.86),kat=zone(42,.56,.84),dot=zone(40,.48,.68),gras=zone(150,.86,1.04);
+  zet(lis,polGeo(12,1.75,.05,.45,11),M(0x7ba35a));zet(lis,new THREE.CylinderGeometry(.012,.014,1.9,5),M(0x7a8b4a),.95);zet(lis,new THREE.CylinderGeometry(.04,.04,.24,8),M(0x5a3318),1.82);
+  zet(iris,polGeo(11,.95,.055,.3,23),M(0x74ad5a));zet(iris.filter((_,i)=>i%2),new THREE.IcosahedronGeometry(.075,0),M(0xf2cf1d),.98);
+  zet(pit,polGeo(22,.62,.018,.42,37),M(0x668f52));
+  zet(kat,polGeo(8,.6,.045,.22,41),M(0x739c57));zet(kat,new THREE.ConeGeometry(.05,.5,6),M(0xa63d92),.86);
+  zet(dot,new THREE.IcosahedronGeometry(.15,1),M(0x5da34a),.06);zet(dot,new THREE.IcosahedronGeometry(.045,0),M(0xf5d320),.22);
+  zet(gras,polGeo(14,.34,.02,.25,53),M(0xa3c268))}
 /* ---------- trekker Deutz-Fahr 4070E met hefmast, op de bestrating achter de boerderij ---------- */
 function placeTrekker(){const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(1416-FOTO.cy)/s,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-210,227)+Math.PI;
   const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}),groen=M(0x4fc73d),zwart=M(0x1d1f1e),grijs=M(0xb9bcbd),rood=M(0xd4261c),band=M(0x232322),
@@ -1098,7 +1132,7 @@ function pasTerreinToe(){if(!AHN.h)return;grondFijn(foto,170,150);grondFijn(land
   [geb,veg,extraG,agroG,erfG,zichtG].forEach(G=>G.children.forEach(zak));
   base.position.y=(gwAan?-7:-.6)+(ex()?(AHN.min-AHN.ref)*terrEx:0);
   gebLabels.forEach(L=>{if(L.y0===undefined)L.y0=L[0].y;const p=L[0];p.y=L.y0+dY(p.x,p.z)});
-  placeGW()}
+  placeWadi();placeGW()}
 {const _te=tekenExtra;tekenExtra=function(){_te();if(terrOn&&AHN.h)extraG.children.forEach(zak)}}
 function ahnKlaar(){let mn=1e9;for(let i=0;i<AHN.h.length;i++)if(AHN.h[i]<mn)mn=AHN.h[i];AHN.min=mn/100;
   const l=document.getElementById('ahnStat');if(l)l.textContent='Maaiveld erf ± NAP +'+fmt(AHN.ref,1)+' m · bereik NAP +'+fmt(AHN.min,1)+' tot +'+fmt(Math.max(...[...AHN.h].filter((v,i)=>i%37==0))/100,1)+' m';
@@ -1243,7 +1277,7 @@ let fly=null;
 const W2=v=>v.applyMatrix4(twin.matrixWorld);
 function objView(t,kant,d=24){const g=geb.children.find(c=>c.userData.g&&c.userData.g.t===t),p=g.position,r=g.rotation.y,fx=Math.sin(r)*kant,fz=Math.cos(r)*kant,rx=Math.cos(r),rz=-Math.sin(r);
   return [V(p.x+fx*d+rx*d*.45,d*.4,p.z+fz*d+rz*d*.45),V(p.x,2.5,p.z)]}
-const VIEWS={trekker:()=>{document.getElementById('tTrek').checked=true;setTimeout(()=>volgTrekker=true,1300);const p=trekker.g.position;return [V(p.x+12,p.y+6,p.z+12),V(p.x,p.y+1,p.z)]},grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(700-FOTO.cy)/s;return [V(x-150,95,z+210),V(x+10,-3,z-20)]},overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
+const VIEWS={wadi:()=>{const {x,z}=wadiPt.m;return [V(x+9,dY(x,z)+6.5,z+9),V(x,dY(x,z)-.7,z)]},trekker:()=>{document.getElementById('tTrek').checked=true;setTimeout(()=>volgTrekker=true,1300);const p=trekker.g.position;return [V(p.x+12,p.y+6,p.z+12),V(p.x,p.y+1,p.z)]},grondwater:()=>{tGw.checked=true;applyVis();const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(700-FOTO.cy)/s;return [V(x-150,95,z+210),V(x+10,-3,z-20)]},overzicht:()=>[W2(V(P.w*3.2,24,P.L*1.05)),W2(V(0,2,0))],binnen:()=>[W2(V(-P.w/2,1.7,P.L/2-1.5)),W2(V(-P.w/2,2.3,-P.L/2))],gevel:()=>[W2(V(0,3.2,P.L/2+P.w*2.6)),W2(V(0,2.6,0))],boven:()=>[V(.01,P.L*2.4,.01),V(0,0,0)],boomgaard:()=>{const s=FOTO.pxm,cx=(1860-FOTO.cx)/s,cz=(1494-FOTO.cy)/s;return [V(cx+14,22,cz+30),V(cx,2,cz)]},landschap:()=>[V(-180,520,620),V(190,0,110)],woonhuis:()=>objView('woonhuis',1),schuur:()=>objView('schuur',-1),kipcaravan:()=>objView('kipcaravan',1,14),
   eiken:()=>{const s=FOTO.pxm,x=(2475-FOTO.cx)/s,z=(1454-FOTO.cy)/s;return [V(x+45,14,z-35),V(x,9,z)]},agro:()=>{const s=FOTO.pxm,x=(AGRO.ctr[0]-FOTO.cx)/s,z=(AGRO.ctr[1]-FOTO.cy)/s;return [V(x-70,120,z-170),V(x,0,z)]},erfbepl:()=>{const b=bas.position;return [V(b.x+55,60,b.z+70),V(b.x+12,0,b.z-8)]},erf:()=>[V(-150,175,-70),V(-15,0,90)],voorkant:()=>{const b=barnGrp.position,r=barnGrp.rotation.y,fx=Math.sin(r),fz=Math.cos(r);return [V(b.x+fx*42-fz*16,6,b.z+fz*42+fx*16),V(b.x+fx*14,4,b.z+fz*14)]},boerderij:()=>{tInt.checked=true;applyVis();const b=barnGrp.position,r=barnGrp.rotation.y;return [V(b.x+Math.sin(r)*30-Math.cos(r)*12,26,b.z+Math.cos(r)*30+Math.sin(r)*12),V(b.x+Math.sin(r)*6,0,b.z+Math.cos(r)*6)]},bassin:()=>{const b=bas.position;return [V(b.x+27,14,b.z+30),V(b.x,-1,b.z)]}};
 controls.addEventListener('start',()=>volgTrekker=false);
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>tkZet(false)));
@@ -1474,7 +1508,7 @@ function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
   if(!tkAan)trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas();tkTeken()}
-build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeHeftruck()}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeHeftruck()}catch(e){console.error(e)}try{placeWadi();gebLabels.push([new THREE.Vector3(wadiPt.m.x,2.2,wadiPt.m.z),'Wadi'])}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
 </body>
