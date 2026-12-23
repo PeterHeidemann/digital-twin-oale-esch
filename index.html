@@ -351,6 +351,7 @@ const TYPES={
   erf_G:{n:'Vak G · druiven',f:0,meta:'1 rij van 30 m',d:'Eén rij druiven langs de kas, aan palen en draad.'},
   erf_till:{n:'Drijftil met moerasplanten',f:0,meta:'3 × 25 m² · helofytenfilter',d:'Drie drijftillen met inheemse moerasplanten in het waterbassin. Ze werken als helofytenfilter en zijn een plek voor insecten en vogels.'},
   erf_laurier:{n:'Laurierhaag',f:0,meta:'± 1,5 m hoog · U-vorm voor het woonhuis',d:'Geschoren laurierhaag van ongeveer 1,5 m hoog in een U-vorm voor het woonhuis, langs de oprit. Groenblijvend, dus ook in de winter een groene afscherming.'},
+  prieel:{n:'Prieel',f:0,meta:'houten tuinhuisje in de punt van de laurierhaag',d:'Vierkant houten prieel met een donker shingle-dak (met mos), diagonaal latwerk en boogjes boven de openingen. Achter- en linkerwand dichtgemaakt met planken, binnen een picknicktafel en stoelen.'},
   trekker:{n:'Trekker Deutz-Fahr 4070E',f:0,meta:'compacte trekker met hefmast en palletvork',d:'Groene Deutz-Fahr 4070E met rolbeugel, zwaailamp en GPS-ontvangers, met achterop een rode hefmast met palletvork voor het verplaatsen van kratten en pallets. Staat geparkeerd op de bestrating achter de boerderij.'},
   erf_speel:{n:'Speelplek met vlechtscherm',f:0,meta:'voor de kleine kinderen · zie plan WG speelplek',d:'Speelplek naast de Twickelschuur, omheind met een gevlochten scherm van wilgen- en hazelaartenen tussen palen (± 1 m hoog). De inrichting volgt uit het plan van de werkgroep speelplek.'},
   struik:{n:'Struiken / haag',f:0,meta:'1,50 m hoog',d:'Struiken en hagen van 1,50 m hoog op de groene vlakken van het plan, onder meer rond het bassin en langs het pad bij de kas.'},
@@ -903,6 +904,36 @@ function placeErf(){
    gebLabels.push([new THREE.Vector3((x1+x2)/2,2,(z1+z2)/2),'Zichtlijn open houden'])}
 }
 
+
+/* ---------- prieel in de punt van de laurierhaag (naar foto) ---------- */
+function placePrieel(){const s=FOTO.pxm,x=(2532-FOTO.cx)/s,z=(1955-FOTO.cy)/s,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-.38,-.93);
+  const hout=0x8a8172,donker=0x5e574c,B=3.0,hb=B/2,H=2.15,
+    box=(w,hh,d,c,px,py,pz,ry=0,rz=0)=>{const m=blok(w,hh,d,c,px,py,pz);m.rotation.y=ry;m.rotation.z=rz;m.castShadow=true;g.add(m);return m};
+  // palen
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>box(.11,H,.11,hout,a*hb,H/2,b*hb));
+  // bovenregel en dakrand
+  [[0,-hb,0],[0,hb,0],[-hb,0,1],[hb,0,1]].forEach(([px,pz,r])=>box(r?.08:B+.1,.18,r?B+.1:.08,hout,px,H+.02,pz));
+  // latwerk (kruisjes) en boog onder het latwerk aan de open zijden: voor (+z), rechts (+x), en links boven het venster
+  const lat=(ax,sg)=>{const n=7,len=B-.15;for(let i=0;i<n;i++){const u=-len/2+(i+.5)*len/n;
+      [.7,-.7].forEach(r=>{const m=box(.025,.4,.025,0xb7ae9c,0,1.88,0,0,r);if(ax==='z'){m.position.set(u,1.88,sg*hb);}else{m.position.set(sg*hb,1.88,u);m.rotation.set(r,0,0)}})}
+    for(let i=0;i<=14;i++){const t=i/14,u=-len/2+t*len,y=1.66+Math.sin(t*Math.PI)*.0+(1-Math.pow(2*t-1,2))*.08;const m=box(ax==='z'?len/14+.02:.04,.05,ax==='z'?.04:len/14+.02,0xb7ae9c,0,y,0);
+      if(ax==='z')m.position.set(u,y-.0,sg*hb);else m.position.set(sg*hb,y,u)}};
+  lat('z',1);lat('x',1);lat('x',-1);
+  // achterwand dicht, linkerwand onderin planken met venster erboven
+  for(let i=0;i<9;i++){box(B,.2,.03,i%2?hout:donker,0,.12+i*.22,-hb)}
+  for(let i=0;i<5;i++)box(.03,.2,B,i%2?hout:donker,-hb,.12+i*.22,0);
+  box(.02,.65,B-.2,0x26312f,-hb+.02,1.33,0);box(.05,.06,B,hout,-hb,1.02,0);
+  // rechterzijde: halfhoog schot achterin
+  box(.03,.9,1.2,donker,hb,.45,-hb+.6);
+  // dak: vierzijdige piramide met donkere shingles, overstek
+  const dak=new THREE.Mesh(new THREE.ConeGeometry((B+.9)/Math.SQRT2,1.25,4,1),new THREE.MeshStandardMaterial({color:0x34393a,roughness:.9,flatShading:true}));dak.rotation.y=Math.PI/4;dak.position.y=H+.12+.62;dak.castShadow=true;g.add(dak);
+  const mos=new THREE.Mesh(new THREE.ConeGeometry((B+.92)/Math.SQRT2,1.26,4,1,true,Math.PI*1.25,Math.PI*.35),new THREE.MeshStandardMaterial({color:0x7a9a3a,roughness:1,flatShading:true,transparent:true,opacity:.75}));mos.rotation.y=Math.PI/4;mos.position.y=H+.125+.62;g.add(mos);
+  box(.12,.12,.12,0x8f8a7e,0,H+1.4,0);
+  // tegelvloer, picknicktafel en stoel
+  box(B+.3,.04,B+.3,0x8d8a80,0,.02,0);
+  box(1.8,.05,.75,0x7a6a55,-.2,.75,-.3);[-1,1].forEach(k=>{box(.05,.85,.05,0x6c5d4a,-.2+k*.7,.38,-.3,0,.5);box(.05,.85,.05,0x6c5d4a,-.2+k*.7,.38,-.3,0,-.5)});
+  box(.5,.05,.5,0x262a2c,.75,.45,.35);box(.5,.6,.05,0x262a2c,.75,.75,.58);
+  g.traverse(c=>{if(c.isMesh){c.userData={type:'prieel'};gebPicks.push(c)}});geb.add(g);gebLabels.push([new THREE.Vector3(x,4.2,z),'Prieel'])}
 /* ---------- trekker Deutz-Fahr 4070E met hefmast, op de bestrating achter de boerderij ---------- */
 function placeTrekker(){const s=FOTO.pxm,x=(2300-FOTO.cx)/s,z=(1416-FOTO.cy)/s,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-210,227)+Math.PI;
   const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}),groen=M(0x4fc73d),zwart=M(0x1d1f1e),grijs=M(0xb9bcbd),rood=M(0xd4261c),band=M(0x232322),
@@ -1268,7 +1299,7 @@ function loop(){requestAnimationFrame(loop);
   if(fly){fly.k=reduce?1:Math.min(1,fly.k+.035);const e=fly.k<.5?2*fly.k*fly.k:1-Math.pow(-2*fly.k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p,e);controls.target.lerpVectors(fly.t0,fly.t,e);if(fly.k>=1)fly=null}
   trekkerStap();droneStap();if(!drone)controls.update();renderer.render(scene,camera);placeLabels();zetKompas()}
-build();tekenExtra();placeAgro();placeErf();try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
+build();tekenExtra();placeAgro();placeErf();try{placePrieel()}catch(e){console.error(e)}try{placeTrekker();if(reduce)document.getElementById("tTrek").checked=false}catch(e){console.error(e)}renderGebLabels();{const [p,t]=VIEWS.erf();camera.position.copy(p);controls.target.copy(t)}loop();
 }
 </script>
 </body>
